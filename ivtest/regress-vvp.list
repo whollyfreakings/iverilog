@@ -1796,6 +1796,8 @@ sv_ustruct_init_synth_fail	vvp_tests/sv_ustruct_init_synth_fail.json
 sv_ustruct_inout		vvp_tests/sv_ustruct_inout.json
 sv_ustruct_member		vvp_tests/sv_ustruct_member.json
 sv_ustruct_member_fail		vvp_tests/sv_ustruct_member_fail.json
+sv_ustruct_mixed		vvp_tests/sv_ustruct_mixed.json
+sv_ustruct_mixed_fail		vvp_tests/sv_ustruct_mixed_fail.json
 sv_ustruct_net			vvp_tests/sv_ustruct_net.json
 sv_ustruct_operand_fail		vvp_tests/sv_ustruct_operand_fail.json
 sv_ustruct_param		vvp_tests/sv_ustruct_param.json

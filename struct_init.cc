@@ -161,7 +161,10 @@ static vector<NetNet*> variables_to_init(const NetScope*scope)
 	    NetNet*sig = cur.second;
 	    if (sig->type() != NetNet::REG && !sig->coerced_to_uwire())
 		  continue;
-	    if (struct_needs_init(sig))
+	      // The bits of a net that have no driver are z, and not x.
+	    if (struct_needs_init(sig)
+		|| (sig->coerced_to_uwire()
+		    && unpacked_struct_type(sig->net_type())))
 		  res.push_back(sig);
       }
       return res;

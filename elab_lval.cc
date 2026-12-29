@@ -564,7 +564,12 @@ NetAssign_* PEIdent::elaborate_lval_net_word_(Design*des,
 		 << "canon_index=" << *canon_index << endl;
       }
 
-      if ((reg->type()==NetNet::UNRESOLVED_WIRE) && !is_force) {
+	// Different members of an unpacked struct can have different kinds
+	// of drivers. That is checked when the member is known.
+      const bool is_struct_member = unpacked_struct_type(reg->net_type())
+				    && base_path.size() < path_.name.size();
+      if ((reg->type()==NetNet::UNRESOLVED_WIRE) && !is_force
+	  && !is_struct_member) {
 	    ivl_assert(*this, reg->coerced_to_uwire());
 	    const NetEConst*canon_const = dynamic_cast<NetEConst*>(canon_index);
 	    if (!canon_const || reg->test_part_driven(reg->vector_width() - 1, 0,
@@ -1535,11 +1540,39 @@ bool PEIdent::elaborate_lval_net_struct_part_(Design*des, NetScope*scope,
 				 need_const, part))
 	    return false;
 
-      if (lv->sig()->type() == NetNet::UNRESOLVED_WIRE && !is_force) {
-	    ivl_assert(*this, lv->sig()->coerced_to_uwire());
-	    report_mixed_assignment_conflict_("variable");
-	    des->errors += 1;
-	    return false;
+	// The part can also be driven by a continuous assignment. A variable
+	// index can select each of the elements.
+      if (lv->sig()->type() == NetNet::UNRESOLVED_WIRE && !is_force
+	  && !part.undefined) {
+	    NetNet*reg = lv->sig();
+	    ivl_assert(*this, reg->coerced_to_uwire());
+	    unsigned long lsb = part.off;
+	    unsigned long wid = part.wid;
+	    if (!part.selects.empty()) {
+		  lsb = part.selects.front().off;
+		  wid = part.selects.front().value_wid;
+	    }
+
+	    long first = 0;
+	    long last = reg->pin_count() - 1;
+	    if (const NetEConst*word = dynamic_cast<const NetEConst*>(lv->word())) {
+		    // An undefined word is never written.
+		  first = word->value().is_defined() ? word->value().as_long() : -1;
+		  last = first;
+	    } else if (lv->word()) {
+		    // IEEE 1800-2017 11.5.3: The longest static prefix is
+		    // the name of the array.
+		  lsb = 0;
+		  wid = reg->vector_width();
+	    }
+
+	    for (long word = first ; word <= last ; word += 1) {
+		  if (!reg->test_part_driven(lsb + wid - 1, lsb, word))
+			continue;
+		  report_mixed_assignment_conflict_("struct member");
+		  des->errors += 1;
+		  return false;
+	    }
       }
 
       return set_struct_part(des, scope, *this, lv, part);
