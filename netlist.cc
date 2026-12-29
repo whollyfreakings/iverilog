@@ -2334,8 +2334,9 @@ NetEBCast2::NetEBCast2(NetExpr*val, ivl_type_t type)
 : NetEBinary('2', val, new NetEConst(type->two_state_bits()),
 	     val->expr_width(), false)
 {
-      ivl_assert(*val, val->expr_width() == (unsigned long)type->packed_width());
+      ivl_assert(*val, val->expr_width() == (unsigned long)type->storage_width());
       set_net_type(type);
+      expr_width(val->expr_width());
 }
 
 NetEBCast2::~NetEBCast2()
@@ -2392,10 +2393,11 @@ NetEConst::NetEConst(const verinum&val)
 NetEConst::NetEConst(ivl_type_t type, const verinum&val)
 : NetExpr(type), value_(val)
 {
-      ivl_assert(*this, type->vector_storage());
-      ivl_assert(*this, type->packed_width() >= 0 &&
-                        (unsigned long)type->packed_width() == val.len());
+      ivl_assert(*this, type->storage_width() >= 0 &&
+                        (unsigned long)type->storage_width() == val.len());
       ivl_assert(*this, type->get_signed() == val.has_sign());
+	// This is not the packed width if the type is an unpacked array.
+      expr_width(val.len());
 }
 
 NetEConst::~NetEConst()

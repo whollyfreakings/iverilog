@@ -20,8 +20,8 @@ ivltests/sv_ustruct_operand_fail.v:34: error: The value of `a` is an unpacked st
 ivltests/sv_ustruct_operand_fail.v:34: error: The value of `b` is an unpacked struct, which can not be used here.
 ivltests/sv_ustruct_operand_fail.v:35: error: The value of `a` is an unpacked struct, which can not be used here.
 ivltests/sv_ustruct_operand_fail.v:36: error: The value of `a` is an unpacked struct, which can not be used here.
-ivltests/sv_ustruct_operand_fail.v:37: error: An unpacked struct can not be used with an assignment operator.
-ivltests/sv_ustruct_operand_fail.v:38: error: An unpacked struct can not be used with an assignment operator.
+ivltests/sv_ustruct_operand_fail.v:37: error: An unpacked struct or array can not be used with an assignment operator.
+ivltests/sv_ustruct_operand_fail.v:38: error: An unpacked struct or array can not be used with an assignment operator.
 ivltests/sv_ustruct_operand_fail.v:39: error: The value of `a` is an unpacked struct, which can not be used here.
 ivltests/sv_ustruct_operand_fail.v:39: error: Unable to elaborate condition expression.
 ivltests/sv_ustruct_operand_fail.v:40: error: The value of `a` is an unpacked struct, which can not be used here.

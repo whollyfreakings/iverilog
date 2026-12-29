@@ -45,16 +45,21 @@ long ivl_type_s::packed_width(void) const
       return 1;
 }
 
+long ivl_type_s::storage_width(void) const
+{
+      return vector_storage() ? packed_width() : -1;
+}
+
 verinum ivl_type_s::default_value(void) const
 {
       return verinum(base_type() == IVL_VT_BOOL ? verinum::V0 : verinum::Vx,
-		     packed_width());
+		     storage_width());
 }
 
 verinum ivl_type_s::two_state_bits(void) const
 {
       return verinum(base_type() == IVL_VT_BOOL ? verinum::V1 : verinum::V0,
-		     packed_width());
+		     storage_width());
 }
 
 bool ivl_type_s::vector_storage(void) const
@@ -305,6 +310,11 @@ bool packed_type_compatible(ivl_type_t type)
 	    return true;
 
       return false;
+}
+
+bool is_unpacked_vector_type(ivl_type_t type)
+{
+      return type && !type->packed() && type->storage_width() > 0;
 }
 
 const netstruct_t* unpacked_struct_type(ivl_type_t type)

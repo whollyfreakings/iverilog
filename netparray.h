@@ -87,6 +87,10 @@ class netuarray_t : public netsarray_t {
     public:
 	// Virtual methods from the ivl_type_s type...
       netranges_t slice_dimensions() const override;
+      long storage_width() const override;
+      verinum default_value() const override;
+      verinum two_state_bits() const override;
+      std::ostream& debug_dump(std::ostream&) const override;
 
     private:
       bool test_equivalence(ivl_type_t that) const override;

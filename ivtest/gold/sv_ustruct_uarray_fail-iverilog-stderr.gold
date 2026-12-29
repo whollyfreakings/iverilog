@@ -1,0 +1,42 @@
+ivltests/sv_ustruct_uarray_fail.v:25: error: The value of `s.up` is an unpacked array, which can not be used here.
+ivltests/sv_ustruct_uarray_fail.v:25: error: Unable to elaborate r-value: s.up
+ivltests/sv_ustruct_uarray_fail.v:26: error: The value of `s.up` is an unpacked array, which can not be used here.
+ivltests/sv_ustruct_uarray_fail.v:26: error: Failed to elaborate input port 'p' expression (s.up) in instance test.u of module: sub.
+ivltests/sv_ustruct_uarray_fail.v:30: error: the type of the variable 'mem5' doesn't match the context type.
+ivltests/sv_ustruct_uarray_fail.v:30:      : variable type=unpacked array [0:4] of netvector_t:logic unsigned[7:0]
+ivltests/sv_ustruct_uarray_fail.v:30:      : context type=unpacked array [0:3] of netvector_t:logic unsigned[7:0]
+ivltests/sv_ustruct_uarray_fail.v:31: error: the type of the variable 'mem4' doesn't match the context type.
+ivltests/sv_ustruct_uarray_fail.v:31:      : variable type=unpacked array [0:3] of netvector_t:logic unsigned[0:3]
+ivltests/sv_ustruct_uarray_fail.v:31:      : context type=unpacked array [0:3] of netvector_t:logic unsigned[7:0]
+ivltests/sv_ustruct_uarray_fail.v:32: error: The type of `s.num` is not the type of the array that it is assigned to.
+ivltests/sv_ustruct_uarray_fail.v:33: error: The type of `s.up` is not the type of the array that it is assigned to.
+ivltests/sv_ustruct_uarray_fail.v:34: error: The expression 's.up' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_uarray_fail.v:35: error: The expression 's.up' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_uarray_fail.v:36: error: Unpacked array assignment pattern expects 4 element(s) in this context.
+ivltests/sv_ustruct_uarray_fail.v:36:      : Found 3 element(s).
+ivltests/sv_ustruct_uarray_fail.v:37: error: The operands of the == operator must have the same type if one of them is an unpacked struct or array.
+ivltests/sv_ustruct_uarray_fail.v:38: error: Array mem5 needs an array index here.
+ivltests/sv_ustruct_uarray_fail.v:41: error: the type of the variable 'vec' doesn't match the context type.
+ivltests/sv_ustruct_uarray_fail.v:41:      : variable type=netvector_t:logic unsigned[31:0]
+ivltests/sv_ustruct_uarray_fail.v:41:      : context type=unpacked array [0:3] of netvector_t:logic unsigned[7:0]
+ivltests/sv_ustruct_uarray_fail.v:42: error: The expression ''sd0' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_uarray_fail.v:43: error: The value of `s.up` is an unpacked array, which can not be used here.
+ivltests/sv_ustruct_uarray_fail.v:44: error: The value of `s.up` is an unpacked array, which can not be used here.
+ivltests/sv_ustruct_uarray_fail.v:45: error: The type of `s.val` is not the type of the array that it is assigned to.
+ivltests/sv_ustruct_uarray_fail.v:46: error: The value of `s.up` is an unpacked array, which can not be used here.
+ivltests/sv_ustruct_uarray_fail.v:46: error: Concatenation/replication may not have zero width in this context.
+ivltests/sv_ustruct_uarray_fail.v:47: error: concatenation operand must be packed: s.up
+ivltests/sv_ustruct_uarray_fail.v:48: error: An unpacked struct or array can not be used with an assignment operator.
+ivltests/sv_ustruct_uarray_fail.v:49: error: An unpacked struct or array can not be used with an assignment operator.
+ivltests/sv_ustruct_uarray_fail.v:50: error: The value of `s.up` is an unpacked array, which can not be used here.
+ivltests/sv_ustruct_uarray_fail.v:51: error: The value of `s.up` is an unpacked array, which can not be used here.
+ivltests/sv_ustruct_uarray_fail.v:52: error: The operands of the == operator must have the same type if one of them is an unpacked struct or array.
+ivltests/sv_ustruct_uarray_fail.v:53: error: The value of `s.up` is an unpacked array, which can not be used here.
+ivltests/sv_ustruct_uarray_fail.v:53: error: Unable to elaborate condition expression.
+ivltests/sv_ustruct_uarray_fail.v:54: error: The value of `s.up` is an unpacked array, which can not be used here.
+ivltests/sv_ustruct_uarray_fail.v:55: error: The value of `s.up` is an unpacked array, which can not be used here.
+ivltests/sv_ustruct_uarray_fail.v:56: sorry: The unpacked array `s.up` is not supported as an argument of a system task or function.
+ivltests/sv_ustruct_uarray_fail.v:57: sorry: The unpacked array `s.up` is not supported as an argument of a system task or function.
+ivltests/sv_ustruct_uarray_fail.v:60: error: Struct member up['sd0]['sd3]['sd2] of type `netvector_t:logic unsigned[7:0]` can not be indexed this way.
+ivltests/sv_ustruct_uarray_fail.v:61: error: Struct member val['sd1]['sd2] of type `netvector_t:bool signed[31:0]` can not be indexed this way.
+34 error(s) during elaboration.

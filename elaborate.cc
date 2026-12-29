@@ -292,14 +292,16 @@ NetNet *elaborate_unpacked_array(Design *des, NetScope *scope, const LineInfo &l
 {
       NetNet *expr_net;
       const PEIdent* ident = dynamic_cast<PEIdent*> (expr);
-      if (!ident) {
+	// An array that is a member of an unpacked struct is part of a vector.
+      const bool is_member = ident && ident->is_unpacked_struct_member(des, scope);
+      if (!ident || is_member) {
 	    if (dynamic_cast<PEConcat*> (expr)) {
 		  cout << loc.get_fileline() << ": sorry: Continuous assignment"
 		       << " of array concatenation is not yet supported."
 		       << endl;
 		  des->errors++;
 		  return nullptr;
-	    } else if (dynamic_cast<PEAssignPattern*> (expr) ||
+	    } else if (is_member || dynamic_cast<PEAssignPattern*> (expr) ||
 	               dynamic_cast<PEString*> (expr)) {
 		  auto net_expr = elaborate_rval_expr(des, scope, lval->array_type(), expr);
 		  if (! net_expr) return nullptr;
@@ -1333,6 +1335,17 @@ void elaborate_unpacked_port(Design *des, NetScope *scope, NetNet *port_net,
 	    cerr << expr->get_fileline() << ":      : Port "
 	         << port_idx + 1 << " (" << port_name << ") of "
 	         << mod->mod_name() << " is connected to " << *expr << endl;
+	    des->errors += 1;
+	    return;
+      }
+
+      const PEIdent*ident = dynamic_cast<const PEIdent*>(expr);
+      if (port_type != NetNet::PINPUT && ident
+	  && ident->is_unpacked_struct_member(des, scope)) {
+	    cerr << expr->get_fileline() << ": sorry: Connecting the port `"
+		 << mod->get_port_name(port_idx) << "` to " << *expr << ", which "
+		 << "is a whole unpacked array and a struct member, is not "
+		 << "supported." << endl;
 	    des->errors += 1;
 	    return;
       }
@@ -3271,6 +3284,17 @@ static bool is_darray_prop_element_(const NetAssign_*lv)
 			  cls->get_prop_type(lv->get_property_idx()));
 }
 
+/*
+ * If the l-value is an unpacked array that is a member of an unpacked struct,
+ * then return its type. This array is a part of the vector of the struct.
+ */
+static const netuarray_t* struct_array_lval(const NetAssign_*lv)
+{
+      if (!lv->get_base())
+	    return nullptr;
+      return dynamic_cast<const netuarray_t*>(lv->net_type());
+}
+
 NetProc* PAssign::elaborate_compressed_(Design*des, NetScope*scope) const
 {
       ivl_assert(*this, ! delay_);
@@ -3280,9 +3304,9 @@ NetProc* PAssign::elaborate_compressed_(Design*des, NetScope*scope) const
       NetAssign_*lv = elaborate_lval(des, scope);
       if (!lv) return nullptr;
 
-      if (unpacked_struct_type(lv->net_type())) {
-	    cerr << get_fileline() << ": error: An unpacked struct can not be "
-		 << "used with an assignment operator." << endl;
+      if (unpacked_struct_type(lv->net_type()) || struct_array_lval(lv)) {
+	    cerr << get_fileline() << ": error: An unpacked struct or array "
+		 << "can not be used with an assignment operator." << endl;
 	    des->errors += 1;
 	    delete lv;
 	    return nullptr;
@@ -3424,6 +3448,9 @@ NetProc* PAssign::elaborate_statement_(Design*des, NetScope*scope) const
 		  use_lv_type = dtype->element_type();
 
 	    rv = elaborate_rval_(des, scope, use_lv_type);
+
+      } else if (const netuarray_t*stype = struct_array_lval(lv)) {
+	    rv = elab_struct_array(des, scope, rval(), stype, false);
 
       } else if (const netuarray_t*utype = dynamic_cast<const netuarray_t*>(lv_net_type)) {
 	    ivl_assert(*this, lv->more==0);
@@ -3690,8 +3717,12 @@ NetProc* PAssignNB::elaborate_statement_(Design*des, NetScope*scope) const
 	    return 0;
       }
 
-      NetExpr*rv = elaborate_rval_(des, scope, lv->net_type(),
-				   lval_info.type, lval_info.width);
+      NetExpr*rv;
+      if (const netuarray_t*stype = struct_array_lval(lv))
+	    rv = elab_struct_array(des, scope, rval(), stype, false);
+      else
+	    rv = elaborate_rval_(des, scope, lv->net_type(),
+				 lval_info.type, lval_info.width);
       if (rv == 0) return 0;
 
       NetExpr*delay = 0;
@@ -5876,7 +5907,10 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 	    if (lv == 0)
 		  continue;
 
-	    if (unpacked_struct_mismatch(lv->net_type(), port->net_type())) {
+	      // Argument and actual can both be an unpacked array.
+	    const netuarray_t*stype = struct_array_lval(lv);
+	    if (stype ? !stype->type_compatible(port->array_type())
+		      : unpacked_struct_mismatch(lv->net_type(), port->net_type())) {
 		  cerr << args[parms_idx]->get_fileline() << ": error: "
 		       << "The type of " << *args[parms_idx]
 		       << " is not the type of argument " << (idx+1)
@@ -5887,6 +5921,12 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 	    }
 
 	    NetExpr*rv = new NetESignal(port);
+	    if (stype) {
+		  NetExpr*tmp = array_to_struct_array(des, *this, rv, stype);
+		  delete rv;
+		  rv = tmp;
+		  ivl_assert(*this, rv);
+	    }
 
 	      /* Handle any implicit cast. */
 	    const auto lval_info = get_lval_info(lv);
@@ -6187,8 +6227,12 @@ NetCAssign* PCAssign::elaborate(Design*des, NetScope*scope) const
 
       const auto lval_info = get_lval_info(lval);
 
-      NetExpr*rexp = elaborate_rval_expr(des, scope, lval->net_type(),
-					   lval_info.type, lval_info.width, expr_);
+      NetExpr*rexp;
+      if (const netuarray_t*stype = struct_array_lval(lval))
+	    rexp = elab_struct_array(des, scope, expr_, stype, false);
+      else
+	    rexp = elaborate_rval_expr(des, scope, lval->net_type(),
+				       lval_info.type, lval_info.width, expr_);
       if (rexp == 0)
 	    return 0;
 
@@ -7466,8 +7510,12 @@ NetForce* PForce::elaborate(Design*des, NetScope*scope) const
 	// better way to get a reasonable lv_net_type value, and that
 	// probably will involve NetAssign_ having a method for
 	// synthesizing one as needed.
-      NetExpr*rexp = elaborate_rval_expr(des, scope, lval->net_type(),
-					   lval_info.type, lval_info.width, expr_);
+      NetExpr*rexp;
+      if (const netuarray_t*stype = struct_array_lval(lval))
+	    rexp = elab_struct_array(des, scope, expr_, stype, false);
+      else
+	    rexp = elaborate_rval_expr(des, scope, lval->net_type(),
+				       lval_info.type, lval_info.width, expr_);
       if (rexp == 0)
 	    return 0;
 

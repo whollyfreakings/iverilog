@@ -25,6 +25,7 @@
 # include  "netlist.h"
 # include  "netmisc.h"
 # include  "netscalar.h"
+# include  "netparray.h"
 # include  "netstruct.h"
 # include  "netvector.h"
 # include  "struct_part.h"
@@ -966,6 +967,14 @@ bool PEIdent::elaborate_lnet_struct_part_(Design*des, NetScope*scope,
       if (part.undefined || !part.selects.empty()) {
 	    cerr << get_fileline() << ": error: The select of " << path_
 		 << " is out of range." << endl;
+	    des->errors += 1;
+	    return false;
+      }
+
+      if (dynamic_cast<const netuarray_t*>(part.type)) {
+	    cerr << get_fileline() << ": sorry: Continuous assignment to "
+		 << path_ << ", which is a whole unpacked array and a struct "
+		 << "member, is not supported." << endl;
 	    des->errors += 1;
 	    return false;
       }

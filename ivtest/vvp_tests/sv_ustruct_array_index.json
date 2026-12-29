@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_ustruct_array_index.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "Assigning a vector to an array is not supported",
+        "type"      : "NI"
+    }
+}

@@ -50,7 +50,14 @@ class ivl_type_s {
 	// the rules of the language, and this method for the storage.
       virtual bool vector_storage(void) const;
 
-	// For a type with vector_storage(), return the initial value of a
+	// Return the width of the vector that stores a value of this type if
+	// it is a member of an unpacked struct, or -1 if this is not possible.
+	// This is packed_width() for a type with vector_storage(), but a
+	// fixed size array of such a type can be a member as well. The
+	// leftmost element is stored in the most significant bits.
+      virtual long storage_width(void) const;
+
+	// For a type with a storage_width(), return the initial value of a
 	// variable of this type, and return which bits of the vector are
 	// 2-state. The bits of an unpacked struct can be a mix of both.
       virtual verinum default_value(void) const;
@@ -198,5 +205,11 @@ extern bool packed_type_compatible(ivl_type_t type);
  * it is any other type.
  */
 extern const netstruct_t* unpacked_struct_type(ivl_type_t type);
+
+/*
+ * Return true if the type is an unpacked struct, or an unpacked array, that is
+ * stored as a vector when it is a member of an unpacked struct.
+ */
+extern bool is_unpacked_vector_type(ivl_type_t type);
 
 #endif /* IVL_nettypes_H */

@@ -1707,16 +1707,22 @@ NetExpr* PEAssignPattern::elaborate_expr_struct_(Design *des, NetScope *scope,
 		  delete neconcat;
 		  return nullptr;
 	    }
-	    auto expr = elaborate_rval_expr(des, scope, member_type,
-					    parms[idx], need_const);
+	    NetExpr*expr;
+	    if (auto array_type = dynamic_cast<const netuarray_t*>(member_type))
+		  expr = elab_struct_array(des, scope,
+					   concat_as_pattern_(parms[idx], member_type),
+					   array_type, need_const);
+	    else
+		  expr = elaborate_rval_expr(des, scope, member_type,
+					     parms[idx], need_const);
 	    if (!expr && !is_packed) {
 		  delete neconcat;
 		  return nullptr;
 	    }
 	      // Each member of an unpacked struct is assigned on its own.
 	    if (!is_packed
-		&& expr->expr_width() != (unsigned long)member_type->packed_width())
-		  expr = cast_to_width(expr, member_type->packed_width(),
+		&& expr->expr_width() != (unsigned long)member_type->storage_width())
+		  expr = cast_to_width(expr, member_type->storage_width(),
 				       expr->has_sign(), *parms[idx]);
 	    if (!is_packed && member_type->base_type() == IVL_VT_BOOL)
 		  expr = cast_to_int2(expr, expr->expr_width());
@@ -2364,12 +2370,16 @@ NetExpr* PEBComp::elaborate_expr(Design*des, NetScope*scope,
 	    return 0;
       }
 
-	// An unpacked struct can only be compared with a struct of the same
-	// type (IEEE1800-2017 7.2, 11.2.2).
-      if (unpacked_struct_mismatch(lp->net_type(), rp->net_type())) {
+	// An unpacked struct or array can only be compared with a value of
+	// the same type (IEEE1800-2017 7.2, 7.4.3, 11.2.2).
+      const bool unpacked = is_struct_member_value(lp)
+	    || is_struct_member_value(rp);
+      if (unpacked && (!lp->net_type() || !rp->net_type()
+		       || !lp->net_type()->type_equivalent(rp->net_type()))) {
 	    cerr << get_fileline() << ": error: The operands of the "
 		 << human_readable_op(op_) << " operator must have the same"
-		 << " type if one of them is an unpacked struct." << endl;
+		 << " type if one of them is an unpacked struct or array."
+		 << endl;
 	    des->errors += 1;
 	    delete lp;
 	    delete rp;
@@ -5893,6 +5903,17 @@ unsigned PECallFunction::elaborate_arguments_(Design*des, NetScope*scope,
 			continue;
 		  }
 
+		  if (formal->unpacked_dimensions() > 0
+		      && dynamic_cast<const NetEArrayPattern*>(parms[pidx])) {
+			cerr << tmp->get_fileline() << ": sorry: The expression `"
+			     << *tmp << "` is not supported as the value of the "
+			     << "unpacked array argument `" << formal->name()
+			     << "` of a function." << endl;
+			des->errors += 1;
+			parm_errors += 1;
+			continue;
+		  }
+
 		  if (const NetEEvent*evt = dynamic_cast<NetEEvent*> (parms[pidx])) {
 			cerr << evt->get_fileline() << ": error: An event '"
 			     << evt->event()->name() << "' can not be a user "
@@ -9198,6 +9219,28 @@ unsigned PEIdent::test_width(Design*des, NetScope*scope, width_mode_t&mode)
       return expr_width_;
 }
 
+/*
+ * Return true if this names a member of a variable or parameter that has the
+ * type of an unpacked struct.
+ */
+bool PEIdent::is_unpacked_struct_member(Design*des, NetScope*scope) const
+{
+      symbol_search_results sr;
+      if (!symbol_search(this, des, scope, path_, lexical_pos(), &sr,
+			 SYMBOL_SEARCH_QUIET))
+	    return false;
+      if (sr.path_tail.empty())
+	    return false;
+
+      if (sr.net)
+	    return unpacked_struct_type(sr.net->net_type());
+
+      ivl_type_t type = sr.par_val ? sr.type : nullptr;
+      while (const netuarray_t*array = dynamic_cast<const netuarray_t*>(type))
+	    type = array->element_type();
+      return unpacked_struct_type(type);
+}
+
 unique_ptr<NetExpr> PEIdent::elaborate_variable(Design*des, NetScope*scope)
 {
       width_mode_t mode = SIZED;
@@ -9412,6 +9455,18 @@ NetExpr* PEIdent::elaborate_expr(Design*des, NetScope*scope,
       if (unpacked_struct_type(ntype))
 	    return elaborate_expr_(des, scope, ntype->packed_width(),
 				   flags | UNPACKED_STRUCT);
+
+	// The target is an array variable, and not a member of a struct.
+      const netuarray_t*uarray_type = dynamic_cast<const netuarray_t*>(ntype);
+      if (uarray_type && is_unpacked_struct_member(des, scope)) {
+	    NetExpr*val = elaborate_expr_(des, scope, expr_width_,
+					  flags | UNPACKED_STRUCT);
+	    if (!val || !is_struct_member_value(val)
+		|| !uarray_type->type_compatible(val->net_type()))
+		  return val;
+	    return struct_array_to_pattern(des, scope, this, val,
+					    uarray_type);
+      }
 
       symbol_search_results sr;
       lookup_ident(this, des, scope, sr);

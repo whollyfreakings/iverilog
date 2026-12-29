@@ -231,7 +231,9 @@ void NetAssign_::set_part(NetExpr*base, unsigned wid,
 void NetAssign_::set_part(NetExpr*base, ivl_type_t data_type)
 {
       part_data_type_ = data_type;
-      set_part(base, data_type->packed_width());
+	// A member of an unpacked struct can be an unpacked array.
+      long wid = data_type->storage_width();
+      set_part(base, wid > 0 ? wid : data_type->packed_width());
 }
 
 void NetAssign_::set_part(NetExpr*base, ivl_type_t data_type, unsigned wid)

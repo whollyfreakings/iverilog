@@ -24,6 +24,8 @@
 # include  <vector>
 
 class netstruct_t;
+class netuarray_t;
+class PExpr;
 
 /*
  * This is the part that a member path such as "a.b[i].c[3:0]" selects from a
@@ -119,5 +121,30 @@ extern NetExpr*select_struct_part(const LineInfo&loc, NetExpr*value,
 extern bool set_struct_part(Design*des, const NetScope*scope,
 			    const LineInfo&loc, NetAssign_*lv,
 			    struct_part_t&part);
+
+/*
+ * Elaborate the value for a member of an unpacked struct that is an unpacked
+ * array. The result is a vector, but the value of the expression can be a
+ * member of a struct, an assignment pattern or an array variable.
+ */
+extern NetExpr*elab_struct_array(Design*des, NetScope*scope, PExpr*pe,
+				 const netuarray_t*type, bool need_const);
+
+/*
+ * Convert the value of an array variable, or an array pattern, to the vector
+ * for a member of the given type. Return nil if the value is something else.
+ */
+extern NetExpr*array_to_struct_array(Design*des, const LineInfo&loc,
+				     const NetExpr*value,
+				     const netuarray_t*type);
+
+/*
+ * Convert the value of a member that is an unpacked array to the form that is
+ * used for the value of an array variable with the given type. The value is
+ * that of the expression pe.
+ */
+extern NetExpr*struct_array_to_pattern(Design*des, const NetScope*scope,
+				       const PExpr*pe, NetExpr*value,
+				       const netuarray_t*type);
 
 #endif /* IVL_struct_part_H */

@@ -1174,21 +1174,36 @@ NetExpr* elab_unpacked_struct(Design*des, NetScope*scope, PExpr*pe,
       return pe->elaborate_expr(des, scope, pe->expr_width(), flags);
 }
 
+bool is_struct_member_value(const NetExpr*expr)
+{
+      if (unpacked_struct_type(expr->net_type()))
+	    return true;
+
+	// Other expressions with the type of an array are not a vector.
+      return is_unpacked_vector_type(expr->net_type())
+	    && (dynamic_cast<const NetESelect*>(expr)
+		|| dynamic_cast<const NetEConst*>(expr)
+		|| dynamic_cast<const NetEConcat*>(expr)
+		|| dynamic_cast<const NetEBCast2*>(expr));
+}
+
 NetExpr* check_unpacked_struct_operand(Design*des, const PExpr*pe,
 				       NetExpr*expr, unsigned flags)
 {
       if (!expr || (flags & PExpr::UNPACKED_STRUCT)
-	  || !unpacked_struct_type(expr->net_type()))
+	  || !is_struct_member_value(expr))
 	    return expr;
 
+      const char*kind = unpacked_struct_type(expr->net_type()) ? "struct"
+							       : "array";
       if (flags & PExpr::SYS_TASK_ARG) {
-	    cerr << pe->get_fileline() << ": sorry: The unpacked struct `"
-		 << *pe << "` is not supported as an argument of a system"
-		 << " task or function." << endl;
+	    cerr << pe->get_fileline() << ": sorry: The unpacked " << kind
+		 << " `" << *pe << "` is not supported as an argument of a"
+		 << " system task or function." << endl;
       } else {
 	    cerr << pe->get_fileline() << ": error: The value of `" << *pe
-		 << "` is an unpacked struct, which can not be used here."
-		 << endl;
+		 << "` is an unpacked " << kind
+		 << ", which can not be used here." << endl;
       }
       des->errors += 1;
       delete expr;
@@ -1205,7 +1220,7 @@ bool unpacked_struct_mismatch(ivl_type_t a, ivl_type_t b)
 
 NetExpr* cast_struct_members(NetExpr*expr, ivl_type_t type)
 {
-      if (!unpacked_struct_type(type) || type->two_state_bits().is_zero())
+      if (!is_unpacked_vector_type(type) || type->two_state_bits().is_zero())
 	    return expr;
 
       NetExpr*res = new NetEBCast2(expr, type);
@@ -1592,10 +1607,10 @@ void eval_expr(NetExpr*&expr, int context_width)
 
       NetExpr*tmp = expr->eval_tree();
       if (tmp != 0) {
-	      // A constant value of an unpacked struct keeps its type.
+	      // A constant value of an unpacked type keeps its type.
 	    const NetEConst*tmp_c = dynamic_cast<const NetEConst*>(tmp);
 	    if (tmp_c && !tmp->net_type()
-		&& unpacked_struct_type(expr->net_type())) {
+		&& is_unpacked_vector_type(expr->net_type())) {
 		  verinum val = tmp_c->value();
 		  delete tmp;
 		  tmp = new NetEConst(expr->net_type(), val);

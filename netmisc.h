@@ -392,6 +392,12 @@ extern NetExpr*elab_unpacked_struct(Design*des, NetScope*scope, PExpr*pe,
 				    ivl_type_t type, bool need_const);
 
 /*
+ * Return true if the expression is the value of an unpacked struct, or of an
+ * unpacked array that is a member of one, that is stored as a vector.
+ */
+extern bool is_struct_member_value(const NetExpr*expr);
+
+/*
  * The value of an unpacked struct is only useful for an expression that sets
  * the PExpr::UNPACKED_STRUCT flag. If this is such a value and the flag is not
  * set, then print an error message and return nil. Otherwise return expr.

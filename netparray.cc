@@ -81,6 +81,32 @@ netranges_t netuarray_t::slice_dimensions() const
       return static_dimensions();
 }
 
+long netuarray_t::storage_width() const
+{
+      long elem_wid = element_type()->storage_width();
+      if (elem_wid < 0)
+	    return -1;
+      return netrange_width(static_dimensions(), elem_wid);
+}
+
+static verinum repeat_value(const verinum&value, unsigned long wid)
+{
+      verinum res (verinum::Vx, wid);
+      for (unsigned long off = 0 ; off < wid ; off += value.len())
+	    res.set(off, value);
+      return res;
+}
+
+verinum netuarray_t::default_value() const
+{
+      return repeat_value(element_type()->default_value(), storage_width());
+}
+
+verinum netuarray_t::two_state_bits() const
+{
+      return repeat_value(element_type()->two_state_bits(), storage_width());
+}
+
 bool netuarray_t::test_equivalence(ivl_type_t that) const
 {
       const netuarray_t *that_a = dynamic_cast<const netuarray_t *>(that);

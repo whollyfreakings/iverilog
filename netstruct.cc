@@ -98,7 +98,7 @@ const netstruct_t::member_t* netstruct_t::packed_member(perm_string name, unsign
 	      // from LSB to MSB.  If this is a union, then all
 	      // members are at offset 0.
 	    if (!union_)
-		  count_off += members_[idx-1].net_type->packed_width();
+		  count_off += members_[idx-1].net_type->storage_width();
       }
 
       return 0;
@@ -116,7 +116,7 @@ bool netstruct_t::vector_storage() const
 	    return false;
 
       for (const member_t&cur : members_) {
-	    if (!cur.net_type->vector_storage())
+	    if (cur.net_type->storage_width() < 0)
 		  return false;
       }
       return true;
@@ -147,7 +147,7 @@ long netstruct_t::packed_width(void) const
 	// The width of a struct is the sum of member widths.
       long res = 0;
       for (size_t idx = 0 ; idx < members_.size() ; idx += 1)
-	    res += members_[idx].net_type->packed_width();
+	    res += members_[idx].net_type->storage_width();
 
       return res;
 }
@@ -187,7 +187,7 @@ verinum netstruct_t::default_value() const
       for (size_t idx = members_.size() ; idx > 0 ; idx -= 1) {
 	    const member_t&cur = members_[idx-1];
 	    res.set(off, cur.default_value());
-	    off += cur.net_type->packed_width();
+	    off += cur.net_type->storage_width();
       }
       return res;
 }
@@ -202,7 +202,7 @@ verinum netstruct_t::two_state_bits() const
       for (size_t idx = members_.size() ; idx > 0 ; idx -= 1) {
 	    const member_t&cur = members_[idx-1];
 	    res.set(off, cur.net_type->two_state_bits());
-	    off += cur.net_type->packed_width();
+	    off += cur.net_type->storage_width();
       }
       return res;
 }

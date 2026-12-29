@@ -575,6 +575,9 @@ class PEIdent : public PExpr {
 	// expressions can can be unpacked arrays.
       NetNet* elaborate_unpacked_net(Design*des, NetScope*sc) const;
 
+	// Return true if this names a member of an unpacked struct.
+      bool is_unpacked_struct_member(Design*des, NetScope*scope) const;
+
 	// Elaborate a reference to the complete variable without applying an
 	// expression width context.
       std::unique_ptr<NetExpr> elaborate_variable(Design*des,

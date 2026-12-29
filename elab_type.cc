@@ -31,6 +31,7 @@
 # include  "netstruct.h"
 # include  "netvector.h"
 # include  "netmisc.h"
+# include  "struct_part.h"
 # include  "parse_api.h"
 # include  <set>
 # include  <typeinfo>
@@ -255,9 +256,14 @@ ivl_type_t parray_type_t::elaborate_type_raw(Design*des, NetScope*scope) const
 static void elaborate_member_init(Design*des, NetScope*scope, PExpr*expr,
 				  netstruct_t::member_t&memb)
 {
-      NetExpr::Ptr val(elaborate_rval_expr(des, scope, memb.net_type, expr, true));
+      const netuarray_t*array_type =
+	    dynamic_cast<const netuarray_t*>(memb.net_type);
+      NetExpr::Ptr val(array_type
+		       ? elab_struct_array(des, scope, expr, array_type, true)
+		       : elaborate_rval_expr(des, scope, memb.net_type, expr, true));
       if (!val)
 	    return;
+      eval_expr(val);
 
       const NetEConst*val_const = dynamic_cast<const NetEConst*>(val.get());
       if (!val_const) {
@@ -269,7 +275,7 @@ static void elaborate_member_init(Design*des, NetScope*scope, PExpr*expr,
       }
 
       memb.init_value = cast_to_width(val_const->value(),
-				      memb.net_type->packed_width());
+				      memb.net_type->storage_width());
       if (memb.net_type->base_type() == IVL_VT_BOOL)
 	    memb.init_value.cast_to_int2();
       memb.has_init = true;
@@ -327,7 +333,7 @@ ivl_type_t struct_type_t::elaborate_type_raw(Design*des, NetScope*scope) const
 
 		    // An unpacked struct is stored as one vector, so each
 		    // member needs to be a part of that vector.
-		  if (!is_packed && !memb.net_type->vector_storage()) {
+		  if (!is_packed && memb.net_type->storage_width() <= 0) {
 			cerr << namep->get_fileline() << ": sorry: Member `"
 			     << memb.name << "` of type `" << *memb.net_type
 			     << "` is not supported in an unpacked struct."

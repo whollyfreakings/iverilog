@@ -1,0 +1,6 @@
+{
+    "type"          : "CE",
+    "source"        : "sv_ustruct_uarray_fail.v",
+    "gold"          : "sv_ustruct_uarray_fail",
+    "iverilog-args" : [ "-g2012" ]
+}

@@ -31,6 +31,7 @@
 # include  "discipline.h"
 # include  "netclass.h"
 # include  "netdarray.h"
+# include  "netparray.h"
 # include  "netqueue.h"
 # include  "netscalar.h"
 # include  "netvector.h"
@@ -335,6 +336,12 @@ ostream& netstruct_t::debug_dump(ostream&fd) const
       }
       fd << "}";
       return fd;
+}
+
+ostream& netuarray_t::debug_dump(ostream&o) const
+{
+      o << "unpacked array " << static_dimensions() << " of " << *element_type();
+      return o;
 }
 
 ostream& netvector_t::debug_dump(ostream&o) const

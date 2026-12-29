@@ -160,8 +160,10 @@ NetEConst* NetEConst::dup_expr() const
 {
       NetEConst*tmp = new NetEConst(value_);
       ivl_assert(*this, tmp);
-      if (unpacked_struct_type(net_type()))
+      if (is_unpacked_vector_type(net_type())) {
 	    tmp->set_net_type(net_type());
+	    tmp->expr_width(expr_width());
+      }
       tmp->set_line(*this);
       return tmp;
 }
