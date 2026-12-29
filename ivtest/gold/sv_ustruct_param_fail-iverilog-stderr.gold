@@ -1,0 +1,8 @@
+ivltests/sv_ustruct_param_fail.v:25: error: The expression '12'd291' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_param_fail.v:26: error: The expression 'P' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_param_fail.v:19: error: The expression 'OTHER' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_param_fail.v:20: error: The expression '12'd291' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_param_fail.v:21: error: The expression 'P.addr' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_param_fail.v:22: error: The value of `P` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_param_fail.v:23: error: The value of `P` is an unpacked struct, which can not be used here.
+7 error(s) during elaboration.

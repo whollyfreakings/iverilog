@@ -1788,6 +1788,9 @@ sv_ustruct_member		vvp_tests/sv_ustruct_member.json
 sv_ustruct_member_fail		vvp_tests/sv_ustruct_member_fail.json
 sv_ustruct_net			vvp_tests/sv_ustruct_net.json
 sv_ustruct_operand_fail		vvp_tests/sv_ustruct_operand_fail.json
+sv_ustruct_param		vvp_tests/sv_ustruct_param.json
+sv_ustruct_param_fail		vvp_tests/sv_ustruct_param_fail.json
+sv_ustruct_param_select_fail	vvp_tests/sv_ustruct_param_select_fail.json
 sv_ustruct_part_index		vvp_tests/sv_ustruct_part_index.json
 sv_ustruct_pattern		vvp_tests/sv_ustruct_pattern.json
 sv_ustruct_pattern_fail		vvp_tests/sv_ustruct_pattern_fail.json

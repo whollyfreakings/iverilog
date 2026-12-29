@@ -1,0 +1,9 @@
+ivltests/sv_ustruct_param_select_fail.v:17: error: The value of `P` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_param_select_fail.v:18: error: Can not select part of the unpacked struct `P`.
+ivltests/sv_ustruct_param_select_fail.v:19: error: Can not select part of the unpacked struct `P`.
+ivltests/sv_ustruct_param_select_fail.v:20: error: Can not select part of the unpacked struct `P`.
+ivltests/sv_ustruct_param_select_fail.v:21: error: Can not select part of the unpacked struct `T`.
+ivltests/sv_ustruct_param_select_fail.v:22: error: The value of `T['sd0]` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_param_select_fail.v:23: error: The value of `P` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_param_select_fail.v:24: error: There is no member none in type `struct {addr, tag}`.
+8 error(s) during elaboration.

@@ -637,12 +637,18 @@ void NetScope::evaluate_parameter_logic_(Design*des, param_ref_t cur)
       NetExpr *expr;
 
       // Handle assignment patterns as a special case as they need the type to
-      // be evaluated correctly.
-      if (param_type && dynamic_cast<PEAssignPattern*>(val_expr)) {
+      // be evaluated correctly. An unpacked struct needs a value of the same
+      // type.
+      if (param_type && (dynamic_cast<PEAssignPattern*>(val_expr) ||
+			 unpacked_struct_type(param_type))) {
 	    expr = elab_and_eval(des, val_scope, val_expr, param_type, true);
       } else {
+	      // A parameter without a type can get the type of a struct.
+	    const unsigned flags = param_type ? PExpr::NO_FLAGS
+					      : PExpr::UNPACKED_STRUCT;
 	    expr = elab_and_eval(des, val_scope, val_expr, lv_width, true,
-				 cur->second.is_annotatable, use_type, false, true);
+				 cur->second.is_annotatable, use_type, false,
+				 true, false, flags);
       }
       if (! expr)
             return;
@@ -700,7 +706,10 @@ void NetScope::evaluate_parameter_logic_(Design*des, param_ref_t cur)
 
 	    // If the parameter has no type, then infer its type from the
 	    // r-value expression.
-	    if (param_type==0) {
+	    if (param_type==0 && unpacked_struct_type(expr->net_type())) {
+		  param_type = expr->net_type();
+		  cur->second.ivl_type = param_type;
+	    } else if (param_type==0) {
 		  param_type = new netvector_t(expr->expr_type(), expr->expr_width()-1,
 					       0, expr->has_sign());
 		  cur->second.ivl_type = param_type;

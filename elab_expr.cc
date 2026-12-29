@@ -10834,6 +10834,26 @@ NetExpr* PEIdent::elaborate_expr_param_uarray_(Design*des, NetScope*scope,
       return tmp;
 }
 
+/*
+ * Make a copy of the expression, which is a constant or a select, that has the
+ * type of an unpacked struct.
+ */
+static NetExpr* with_struct_type(const NetExpr*expr, ivl_type_t type)
+{
+      NetExpr*res;
+      if (const NetEConst*val = dynamic_cast<const NetEConst*>(expr)) {
+	    res = new NetEConst(type, val->value());
+      } else {
+	    const NetESelect*sel = dynamic_cast<const NetESelect*>(expr);
+	    ivl_assert(*expr, sel);
+	    res = new NetESelect(sel->sub_expr()->dup_expr(),
+				 sel->select()->dup_expr(),
+				 sel->expr_width(), type);
+      }
+      res->set_line(*expr);
+      return res;
+}
+
 NetExpr* PEIdent::elaborate_expr_param_bit_(Design*des, NetScope*scope,
 					    const NetExpr*par,
 					    const NetScope*found_in,
@@ -10853,6 +10873,21 @@ NetExpr* PEIdent::elaborate_expr_param_bit_(Design*des, NetScope*scope,
       NetExpr::Ptr element;
       if (const auto*par_arr = dynamic_cast<const netuarray_t*>(par_type)) {
 	    size_t ndim = par_arr->static_dimensions().size();
+
+	      // An element that is an unpacked struct keeps its type.
+	    if (unpacked_struct_type(par_arr->element_type()) &&
+		name_tail.index.size() >= ndim) {
+		  if (name_tail.index.size() > ndim) {
+			report_unpacked_struct_select(des, *this, name);
+			return nullptr;
+		  }
+		  element.reset(elaborate_expr_param_uarray_(des, scope, par_ex,
+							     found_in, par_arr,
+							     name_tail, need_const));
+		  if (!element) return nullptr;
+		  return with_struct_type(element.get(), par_arr->element_type());
+	    }
+
 	    if (name_tail.index.size() == ndim + 1) {
 		  name_component_t prefix = name_tail;
 		  prefix.index.pop_back();
@@ -11360,6 +11395,16 @@ NetExpr* PEIdent::elaborate_expr_param_(Design*des,
 
       ivl_assert(*this, use_sel != index_component_t::SEL_BIT_LAST);
 
+      if (unpacked_struct_type(par_type)) {
+	    if (use_sel != index_component_t::SEL_NONE) {
+		  report_unpacked_struct_select(des, *this, name_tail.name);
+		  return nullptr;
+	    }
+	    NetExpr*res = par->dup_expr();
+	    res->set_line(*this);
+	    return res;
+      }
+
       if (use_sel == index_component_t::SEL_BIT)
 	    return elaborate_expr_param_bit_(des, scope, par, found_in,
 					     par_type, name_tail, need_const);
@@ -11460,11 +11505,35 @@ NetExpr* PEIdent::elaborate_expr_param_member_(Design*des, NetScope*scope,
 	    return 0;
       }
 
-      if (! struct_type->packed()) {
-	    cerr << get_fileline() << ": sorry: "
-		 << "Unpacked structures not supported here." << endl;
-	    des->errors += 1;
-	    return 0;
+      if (unpacked_struct_type(struct_type)) {
+	    struct_part_t part;
+	    if (!elaborate_struct_part(des, scope, *this, struct_type,
+				       sr.path_tail, need_const, part))
+		  return nullptr;
+
+	    NetExpr*value;
+	    if (head.index.empty())
+		  value = new NetEConstParam(sr.scope, head.name,
+					     par_ex->value());
+	    else
+		  value = elaborate_expr_param_bit_(des, scope, par_ex, sr.scope,
+						    sr.type, head, need_const);
+	    if (!value) return nullptr;
+
+	    const netenum_t*enum_type = part.whole
+		  ? dynamic_cast<const netenum_t*>(part.type) : nullptr;
+	    NetExpr*res = select_struct_part(*this, value, part);
+	    eval_expr(res);
+	      // A constant value of an enum member keeps the type of the enum.
+	    const NetEConst*res_c = dynamic_cast<const NetEConst*>(res);
+	    if (enum_type && res_c) {
+		  NetEConst*tmp = new NetEConstEnum(perm_string(), enum_type,
+						    res_c->value());
+		  tmp->set_line(*this);
+		  delete res;
+		  res = tmp;
+	    }
+	    return res;
       }
 
       unsigned long off;

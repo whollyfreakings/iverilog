@@ -955,7 +955,8 @@ NetExpr*condition_reduce(Design*des, NetExpr*expr)
 NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
 		       int context_width, bool need_const, bool annotatable,
 		       ivl_variable_type_t cast_type, bool force_unsigned,
-		       bool stream_rval, bool widen_context_only)
+		       bool stream_rval, bool widen_context_only,
+		       unsigned extra_flags)
 {
       PExpr::width_mode_t mode = PExpr::SIZED;
       if ((context_width == -2) && !gn_strict_expr_width_flag)
@@ -1027,7 +1028,7 @@ NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
 	    expr_width = width_cap;
       }
 
-      unsigned flags = PExpr::NO_FLAGS;
+      unsigned flags = extra_flags;
       if (need_const)
             flags |= PExpr::NEED_CONST;
       if (annotatable)
