@@ -35,6 +35,12 @@ class netstruct_t : public LineInfo, public ivl_type_s {
 	      // An error was reported for the type of this member, and the
 	      // net_type is only a placeholder.
 	    bool invalid = false;
+	      // The declaration of the member can give it an initial value.
+	    bool has_init = false;
+	    verinum init_value;
+	      // Return the initial value of the member of a variable.
+	    verinum default_value() const
+	    { return has_init ? init_value : net_type->default_value(); }
 	    inline ivl_variable_type_t data_type() const
 	    { return net_type->base_type(); };
 	    bool get_signed() const

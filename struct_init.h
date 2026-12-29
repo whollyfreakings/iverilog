@@ -19,6 +19,7 @@
  *    Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
  */
 
+# include  "ivl_target.h"
 # include  <vector>
 
 class Design;
@@ -38,6 +39,12 @@ class verinum;
  * Return true if the variable needs a statement that sets its initial value.
  */
 extern bool struct_needs_init(const NetNet*sig);
+
+/*
+ * Return true if the type is an unpacked struct, and the declaration of a
+ * member gives an initial value.
+ */
+extern bool type_has_member_init(ivl_type_t type);
 
 /*
  * Return the initial value of a variable (or of a word of an array).

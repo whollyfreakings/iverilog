@@ -36,6 +36,7 @@
 # include  "netqueue.h"
 # include  "netstruct.h"
 # include  "netvector.h"
+# include  "struct_init.h"
 # include  "ivl_assert.h"
 
 using namespace std;
@@ -1057,6 +1058,19 @@ NetProcTop::~NetProcTop()
 		  cerr << get_fileline() << ": warning: '" << net->name()
 		       << "' is driven by more than one process." << endl;
 		  flag = true;
+	    }
+	      // An initial value of a variable that is assigned by the logic
+	      // is not supported, and the same is true for its members.
+	    for (const Link*cur = nex_set[idx].lnk.nexus()->first_nlink()
+		       ; cur ; cur = cur->next_nlink()) {
+		  auto sig = dynamic_cast<const NetNet*>(cur->get_obj());
+		  if (!sig || !type_has_member_init(sig->net_type()))
+			continue;
+		  cerr << get_fileline() << ": sorry: Cannot synthesize '"
+		       << sig->name() << "' because its type has members with "
+		       << "an initial value." << endl;
+		  synthesized_design_->errors += 1;
+		  break;
 	    }
       }
       if (flag) {

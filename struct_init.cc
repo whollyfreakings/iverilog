@@ -52,6 +52,21 @@ bool struct_needs_init(const NetNet*sig)
       return false;
 }
 
+bool type_has_member_init(ivl_type_t type)
+{
+      if (!unpacked_struct_type(type))
+	    return false;
+
+      const verinum value = type->default_value();
+      const verinum two_state = type->two_state_bits();
+      for (unsigned idx = 0 ; idx < value.len() ; idx += 1) {
+	    if (value[idx] != (two_state[idx] == verinum::V1 ? verinum::V0
+							     : verinum::Vx))
+		  return true;
+      }
+      return false;
+}
+
 static NetAssign* make_init_assign(NetNet*sig, NetExpr*word)
 {
       NetAssign_*lval = new NetAssign_(sig);

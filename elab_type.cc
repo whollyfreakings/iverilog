@@ -248,6 +248,33 @@ ivl_type_t parray_type_t::elaborate_type_raw(Design*des, NetScope*scope) const
       return new netparray_t(packed, etype);
 }
 
+/*
+ * Evaluate the initial value in the declaration of a struct member, which must
+ * be a constant (IEEE1800-2017 7.2.2).
+ */
+static void elaborate_member_init(Design*des, NetScope*scope, PExpr*expr,
+				  netstruct_t::member_t&memb)
+{
+      NetExpr::Ptr val(elaborate_rval_expr(des, scope, memb.net_type, expr, true));
+      if (!val)
+	    return;
+
+      const NetEConst*val_const = dynamic_cast<const NetEConst*>(val.get());
+      if (!val_const) {
+	    cerr << expr->get_fileline() << ": error: The initial value of "
+		 << "struct member `" << memb.name << "` must be constant."
+		 << endl;
+	    des->errors++;
+	    return;
+      }
+
+      memb.init_value = cast_to_width(val_const->value(),
+				      memb.net_type->packed_width());
+      if (memb.net_type->base_type() == IVL_VT_BOOL)
+	    memb.init_value.cast_to_int2();
+      memb.has_init = true;
+}
+
 ivl_type_t struct_type_t::elaborate_type_raw(Design*des, NetScope*scope) const
 {
       netstruct_t*res = new netstruct_t;
@@ -310,13 +337,8 @@ ivl_type_t struct_type_t::elaborate_type_raw(Design*des, NetScope*scope) const
 			memb.net_type = new netvector_t(IVL_VT_LOGIC);
 			memb.invalid = true;
 		  }
-		  if (!is_packed && namep->expr) {
-			cerr << namep->expr->get_fileline() << ": sorry: The "
-			     << "default value of member `" << memb.name
-			     << "` of an unpacked struct is not supported."
-			     << endl;
-			des->errors++;
-		  }
+		  if (!is_packed && !memb.invalid && namep->expr)
+			elaborate_member_init(des, scope, namep->expr.get(), memb);
 		  res->append_member(des, memb);
 	    }
       }

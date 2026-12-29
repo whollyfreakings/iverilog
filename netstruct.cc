@@ -174,7 +174,8 @@ ivl_variable_type_t netstruct_t::base_type() const
 
 /*
  * The members of an unpacked struct are separate variables, so each of them
- * has the default value of its own type. A packed struct is a single vector.
+ * has the initial value from its declaration, or the default value of its own
+ * type. A packed struct is a single vector.
  */
 verinum netstruct_t::default_value() const
 {
@@ -185,7 +186,7 @@ verinum netstruct_t::default_value() const
       unsigned long off = 0;
       for (size_t idx = members_.size() ; idx > 0 ; idx -= 1) {
 	    const member_t&cur = members_[idx-1];
-	    res.set(off, cur.net_type->default_value());
+	    res.set(off, cur.default_value());
 	    off += cur.net_type->packed_width();
       }
       return res;

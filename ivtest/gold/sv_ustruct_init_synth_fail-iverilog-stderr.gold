@@ -1,0 +1,4 @@
+ivltests/sv_ustruct_init_synth_fail.v:17: warning: Process not synthesized.
+ivltests/sv_ustruct_init_synth_fail.v:15: sorry: Cannot synthesize 's' because its type has members with an initial value.
+ivltests/sv_ustruct_init_synth_fail.v:5: warning: Process not synthesized.
+1 error(s) in post-elaboration processing.

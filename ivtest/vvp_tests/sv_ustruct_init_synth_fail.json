@@ -1,0 +1,10 @@
+{
+    "type"          : "CE",
+    "source"        : "sv_ustruct_init_synth_fail.v",
+    "gold"          : "sv_ustruct_init_synth_fail",
+    "iverilog-args" : [ "-g2012", "-S" ],
+    "synth" : {
+        "__comment" : "This test already uses -S",
+        "type"      : "NI"
+    }
+}
