@@ -1,0 +1,6 @@
+{
+    "type"          : "CE",
+    "source"        : "sv_ustruct_equality_fail.v",
+    "gold"          : "sv_ustruct_equality_fail",
+    "iverilog-args" : [ "-g2012" ]
+}

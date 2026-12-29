@@ -1,0 +1,16 @@
+ivltests/sv_ustruct_equality_fail.v:28: error: The operands of the == operator must have the same type if one of them is an unpacked struct.
+ivltests/sv_ustruct_equality_fail.v:29: error: The operands of the !== operator must have the same type if one of them is an unpacked struct.
+ivltests/sv_ustruct_equality_fail.v:30: error: The operands of the != operator must have the same type if one of them is an unpacked struct.
+ivltests/sv_ustruct_equality_fail.v:31: error: The operands of the === operator must have the same type if one of them is an unpacked struct.
+ivltests/sv_ustruct_equality_fail.v:32: error: The operands of the == operator must have the same type if one of them is an unpacked struct.
+ivltests/sv_ustruct_equality_fail.v:33: error: The operands of the == operator must have the same type if one of them is an unpacked struct.
+ivltests/sv_ustruct_equality_fail.v:34: error: The operands of the == operator must have the same type if one of them is an unpacked struct.
+ivltests/sv_ustruct_equality_fail.v:35: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_equality_fail.v:35: error: The value of `b` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_equality_fail.v:36: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_equality_fail.v:36: error: The value of `b` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_equality_fail.v:37: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_equality_fail.v:37: error: The value of `b` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_equality_fail.v:38: error: Both arguments (logic, class) must be class/null for '==' operator.
+ivltests/sv_ustruct_equality_fail.v:38: error: The operands of the == operator must have the same type if one of them is an unpacked struct.
+15 error(s) during elaboration.

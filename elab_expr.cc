@@ -2301,6 +2301,10 @@ NetExpr* PEBComp::elaborate_expr(Design*des, NetScope*scope,
 {
       flags &= ~(SYS_TASK_ARG | UNPACKED_STRUCT); // don't propagate these flags
 
+	// Unpacked structs can be compared by the equality operators.
+      if (op_ == 'e' || op_ == 'n' || op_ == 'E' || op_ == 'N')
+	    flags |= UNPACKED_STRUCT;
+
       ivl_assert(*this, left_);
       ivl_assert(*this, right_);
 
@@ -2356,6 +2360,18 @@ NetExpr* PEBComp::elaborate_expr(Design*des, NetScope*scope,
 	    delete lp;
 	    delete rp;
 	    return 0;
+      }
+
+	// An unpacked struct can only be compared with a struct of the same
+	// type (IEEE1800-2017 7.2, 11.2.2).
+      if (unpacked_struct_mismatch(lp->net_type(), rp->net_type())) {
+	    cerr << get_fileline() << ": error: The operands of the "
+		 << human_readable_op(op_) << " operator must have the same"
+		 << " type if one of them is an unpacked struct." << endl;
+	    des->errors += 1;
+	    delete lp;
+	    delete rp;
+	    return nullptr;
       }
 
       eval_expr(lp, l_width_);

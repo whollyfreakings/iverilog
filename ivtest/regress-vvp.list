@@ -1778,6 +1778,8 @@ sv_unit_separate_scopes		vvp_tests/sv_unit_separate_scopes.json
 sv_unit_symbol_kinds_instance_name	vvp_tests/sv_unit_symbol_kinds_instance_name.json
 sv_ustruct_array		vvp_tests/sv_ustruct_array.json
 sv_ustruct_assign_fail		vvp_tests/sv_ustruct_assign_fail.json
+sv_ustruct_equality		vvp_tests/sv_ustruct_equality.json
+sv_ustruct_equality_fail	vvp_tests/sv_ustruct_equality_fail.json
 sv_ustruct_func			vvp_tests/sv_ustruct_func.json
 sv_ustruct_index		vvp_tests/sv_ustruct_index.json
 sv_ustruct_inout		vvp_tests/sv_ustruct_inout.json
