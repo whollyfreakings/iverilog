@@ -274,11 +274,22 @@ NetExpr* select_struct_part(const LineInfo&loc, NetExpr*value,
 			    struct_part_t&part)
 {
       const bool is_bool = part.type->base_type() == IVL_VT_BOOL;
+	// The word of an array can be undefined, too.
+      const NetESignal*sig = dynamic_cast<const NetESignal*>(value);
+      const bool can_be_undefined = !part.selects.empty()
+	    || (sig && sig->word_index()
+		&& !dynamic_cast<const NetEConst*>(sig->word_index()));
 
       if (part.undefined) {
 	    delete value;
-	    NetEConst*tmp = is_bool ? make_const_0(part.wid)
-				    : make_const_x(part.wid);
+	    NetExpr*tmp;
+	    if (part.whole && unpacked_struct_type(part.type)) {
+		  tmp = new NetEConst(part.type, verinum(verinum::Vx, part.wid));
+		  tmp = cast_struct_members(tmp, part.type);
+		  eval_expr(tmp);
+	    } else {
+		  tmp = is_bool ? make_const_0(part.wid) : make_const_x(part.wid);
+	    }
 	    tmp->set_line(loc);
 	    return tmp;
       }
@@ -295,12 +306,15 @@ NetExpr* select_struct_part(const LineInfo&loc, NetExpr*value,
 	    NetExpr*base = cur.index.release();
 	    if (cur.stride > 1)
 		  base = scale_expr_by_const(base, cur.stride);
-	    value = new NetESelect(value, base, cur.count * cur.stride);
+	      // The value can be 2-state, but the select can be undefined.
+	    const unsigned wid = cur.count * cur.stride;
+	    value = new NetESelect(value, base, wid,
+				   new netvector_t(IVL_VT_LOGIC, wid-1, 0));
 	    value->set_line(loc);
       }
 
 	// These undefined bits are 0 if the type is 2-state.
-      if (is_bool && !part.selects.empty())
+      if (is_bool && can_be_undefined)
 	    value = cast_to_int2(value, value->expr_width());
 
       NetExpr*base = make_const_val(part.off);
@@ -308,7 +322,8 @@ NetExpr* select_struct_part(const LineInfo&loc, NetExpr*value,
 	    ? new NetESelect(value, base, part.wid, part.type)
 	    : new NetESelect(value, base, part.wid);
       res->set_line(loc);
-      return res;
+      return part.whole && can_be_undefined
+	    ? cast_struct_members(res, part.type) : res;
 }
 
 /*

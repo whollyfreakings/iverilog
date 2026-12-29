@@ -150,6 +150,61 @@ NetNet* NetEBAdd::synthesize(Design*des, NetScope*scope, NetExpr*root)
 }
 
 /*
+ * Split the vector into runs of bits that are cast to 2-state and runs that
+ * are not, and connect these together again.
+ */
+NetNet* NetEBCast2::synthesize(Design*des, NetScope*scope, NetExpr*root)
+{
+      NetNet*sig = left_->synthesize(des, scope, root);
+      if (sig == 0) return 0;
+
+      const NetEConst*mask_expr = dynamic_cast<const NetEConst*>(right_);
+      ivl_assert(*this, mask_expr);
+      const verinum&mask = mask_expr->value();
+
+      vector<NetNet*> parts;
+      for (unsigned off = 0 ; off < mask.len() ; ) {
+	    unsigned end = off + 1;
+	    while (end < mask.len() && mask[end] == mask[off])
+		  end += 1;
+
+	    NetNet*part = sig;
+	    if (end - off < mask.len()) {
+		  NetPartSelect*sel = new NetPartSelect(sig, off, end - off,
+							NetPartSelect::VP);
+		  sel->set_line(*this);
+		  des->add_node(sel);
+		  part = new NetNet(scope, scope->local_symbol(), NetNet::WIRE,
+				    new netvector_t(IVL_VT_LOGIC, end-off-1, 0));
+		  part->set_line(*this);
+		  part->local_flag(true);
+		  connect(sel->pin(0), part->pin(0));
+	    }
+	    if (mask[off] == verinum::V1)
+		  part = cast_to_int2(des, scope, part, end - off);
+	    parts.push_back(part);
+	    off = end;
+      }
+
+      if (parts.size() == 1)
+	    return parts[0];
+
+      NetConcat*cat = new NetConcat(scope, scope->local_symbol(), mask.len(),
+				    parts.size());
+      cat->set_line(*this);
+      des->add_node(cat);
+      for (size_t idx = 0 ; idx < parts.size() ; idx += 1)
+	    connect(cat->pin(idx+1), parts[idx]->pin(0));
+
+      NetNet*res = new NetNet(scope, scope->local_symbol(), NetNet::WIRE,
+			      new netvector_t(IVL_VT_LOGIC, mask.len()-1, 0));
+      res->set_line(*this);
+      res->local_flag(true);
+      connect(cat->pin(0), res->pin(0));
+      return res;
+}
+
+/*
  * The bitwise logic operators are turned into discrete gates pretty
  * easily. Synthesize the left and right sub-expressions to get
  * signals, then just connect a single gate to each bit of the vector

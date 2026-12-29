@@ -56,6 +56,7 @@ const char NOTICE[] =
 # include  "parse_api.h"
 # include  "PGenerate.h"
 # include  "netlist.h"
+# include  "struct_init.h"
 # include  "target.h"
 # include  "compiler.h"
 # include  "discipline.h"
@@ -1352,6 +1353,10 @@ int main(int argc, char*argv[])
 		  cerr<<" -F "<<net_func_to_name(func)<< " ..." <<endl;
 	    func(des);
       }
+
+	// Now it is known which variables are driven by continuous
+	// assignments, or by processes that have been synthesized.
+      elaborate_struct_inits(des);
 
       if (verbose_flag) {
 	    cout << "CALCULATING ISLANDS" << endl;

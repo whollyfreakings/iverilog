@@ -805,7 +805,7 @@ NetExpr* make_property_last_index(const LineInfo*li, NetNet*sig, size_t pidx)
       return last;
 }
 
-static NetNet* make_const_net(Design*des, NetScope*scope, verinum val)
+NetNet* make_const_net(Design*des, NetScope*scope, const verinum&val)
 {
       NetConst*res = new NetConst(scope, scope->local_symbol(), val);
       des->add_node(res);
@@ -1201,6 +1201,16 @@ bool unpacked_struct_mismatch(ivl_type_t a, ivl_type_t b)
 	    return false;
 
       return !a || !b || !a->type_equivalent(b);
+}
+
+NetExpr* cast_struct_members(NetExpr*expr, ivl_type_t type)
+{
+      if (!unpacked_struct_type(type) || type->two_state_bits().is_zero())
+	    return expr;
+
+      NetExpr*res = new NetEBCast2(expr, type);
+      res->set_line(*expr);
+      return res;
 }
 
 void report_unpacked_struct_select(Design*des, const LineInfo&loc,

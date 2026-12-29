@@ -317,6 +317,25 @@ NetExpr* NetEBAdd::eval_arguments_(const NetExpr*l, const NetExpr*r) const
       return 0;
 }
 
+NetEConst* NetEBCast2::eval_arguments_(const NetExpr*l, const NetExpr*r) const
+{
+      const NetEConst*lc = dynamic_cast<const NetEConst*>(l);
+      const NetEConst*rc = dynamic_cast<const NetEConst*>(r);
+      if (lc == 0 || rc == 0) return 0;
+
+      verinum res = lc->value();
+      const verinum&mask = rc->value();
+      ivl_assert(*this, res.len() == mask.len());
+      for (unsigned idx = 0 ; idx < res.len() ; idx += 1) {
+	    if (mask[idx] == verinum::V1 && res[idx] != verinum::V1)
+		  res.set(idx, verinum::V0);
+      }
+
+      NetEConst*tmp = new NetEConst(net_type(), res);
+      eval_debug(this, tmp, false);
+      return tmp;
+}
+
 NetEConst* NetEBBits::eval_arguments_(const NetExpr*l, const NetExpr*r) const
 {
       const NetEConst*lc = dynamic_cast<const NetEConst*>(l);

@@ -1454,6 +1454,10 @@ class NetScope : public Definitions, public Attrib {
 	// True for explicit constructors and generated class initializers.
       bool is_constructor() const;
 
+	// The signals and the child scopes of this scope.
+      const std::map<perm_string,NetNet*>& signals() const { return signals_map_; }
+      const std::map<hname_t,NetScope*>& children() const { return children_; }
+
 	// This provides a link to the variable initialization process
 	// for use when evaluating a constant function. Note this is
 	// only used for static functions - the variable initialization
@@ -4775,6 +4779,29 @@ class NetEBBits : public NetEBinary {
       ~NetEBBits() override;
 
       virtual NetEBBits* dup_expr() const override;
+      virtual NetNet* synthesize(Design*, NetScope*scope, NetExpr*root) override;
+
+      ivl_variable_type_t expr_type() const override;
+
+    private:
+      virtual NetEConst* eval_arguments_(const NetExpr*l, const NetExpr*r) const override;
+};
+
+/*
+ * This casts some of the bits of the left operand to 2-state. The right
+ * operand is a constant that is 1 for each of these bits. It is used for the
+ * value of an unpacked struct with 2-state and 4-state members. The operator
+ * is:
+ *
+ *   2  -- Cast the selected bits to 2-state
+ */
+class NetEBCast2 : public NetEBinary {
+
+    public:
+      NetEBCast2(NetExpr*val, ivl_type_t type);
+      ~NetEBCast2() override;
+
+      virtual NetEBCast2* dup_expr() const override;
       virtual NetNet* synthesize(Design*, NetScope*scope, NetExpr*root) override;
 
       ivl_variable_type_t expr_type() const override;

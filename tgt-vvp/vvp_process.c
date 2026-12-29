@@ -3272,7 +3272,9 @@ int draw_func_definition(ivl_scope_t scope)
       }
 
       assert(def);
+      drawing_function = true;
       rc += show_statement(def, scope);
+      drawing_function = false;
 
       fprintf(vvp_out, "    %%end;\n");
 

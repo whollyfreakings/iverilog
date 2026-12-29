@@ -420,6 +420,12 @@ static void draw_binary_vec4(ivl_expr_t expr)
 	    draw_binary_vec4_limpl(expr);
 	    break;
 
+	  case '2': /* Cast the bits that a mask selects to 2-state. */
+	    draw_eval_vec4(ivl_expr_oper1(expr));
+	    draw_eval_vec4(ivl_expr_oper2(expr));
+	    fprintf(vvp_out, "    %%cast2/mask;\n");
+	    break;
+
 	  case 'Q': /* <-> (logical equivalence) */
 	    draw_binary_vec4_lequiv(expr);
 	    break;

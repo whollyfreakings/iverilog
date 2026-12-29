@@ -403,6 +403,11 @@ extern NetExpr*check_unpacked_struct_operand(Design*des, const PExpr*pe,
  * the other needs the same type on both sides.
  */
 extern bool unpacked_struct_mismatch(ivl_type_t a, ivl_type_t b);
+/*
+ * If the type is an unpacked struct with 2-state members, then make an
+ * expression that casts the bits of these members to 2-state.
+ */
+extern NetExpr*cast_struct_members(NetExpr*expr, ivl_type_t type);
 extern void report_unpacked_struct_select(Design*des, const LineInfo&loc,
 					  perm_string name);
 
@@ -426,6 +431,7 @@ extern NetExpr*make_property_last_index(const LineInfo*li, NetNet*sig,
 extern NetNet* make_const_0(Design*des, NetScope*scope, unsigned long wid);
 extern NetNet* make_const_x(Design*des, NetScope*scope, unsigned long wid);
 extern NetNet* make_const_z(Design*des, NetScope*scope, unsigned long wid);
+extern NetNet* make_const_net(Design*des, NetScope*scope, const verinum&val);
 
 /*
  * Get the total width and RHS type context of an l-value list. Use a

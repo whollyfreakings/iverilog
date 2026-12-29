@@ -899,6 +899,8 @@ extern unsigned ivl_event_lineno(ivl_event_t net);
  *              A   -- NAND (~&)
  *              X   -- XNOR (~^)
  *              *   -- Multiply
+ *              2   -- Cast bits of the first operand to 2-state. The second
+ *                     operand is a constant with a 1 for each of these bits.
  *
  * SEMANTIC NOTES
  *

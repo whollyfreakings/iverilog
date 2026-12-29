@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_ustruct_param_range.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "The variables have no 2-state type",
+        "type"      : "NI"
+    }
+}

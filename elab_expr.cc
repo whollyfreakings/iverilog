@@ -1718,6 +1718,8 @@ NetExpr* PEAssignPattern::elaborate_expr_struct_(Design *des, NetScope *scope,
 		&& expr->expr_width() != (unsigned long)member_type->packed_width())
 		  expr = cast_to_width(expr, member_type->packed_width(),
 				       expr->has_sign(), *parms[idx]);
+	    if (!is_packed && member_type->base_type() == IVL_VT_BOOL)
+		  expr = cast_to_int2(expr, expr->expr_width());
 	    if (expr)
 		  neconcat->set(idx, expr);
       }
@@ -10836,7 +10838,8 @@ NetExpr* PEIdent::elaborate_expr_param_uarray_(Design*des, NetScope*scope,
 
 /*
  * Make a copy of the expression, which is a constant or a select, that has the
- * type of an unpacked struct.
+ * type of an unpacked struct. The expression is undefined if the index was out
+ * of range, but the 2-state members are 0.
  */
 static NetExpr* with_struct_type(const NetExpr*expr, ivl_type_t type)
 {
@@ -10851,6 +10854,8 @@ static NetExpr* with_struct_type(const NetExpr*expr, ivl_type_t type)
 				 sel->expr_width(), type);
       }
       res->set_line(*expr);
+      res = cast_struct_members(res, type);
+      eval_expr(res);
       return res;
 }
 
@@ -11678,7 +11683,14 @@ NetExpr* PEIdent::elaborate_expr_net_word_(Design*des, NetScope*scope,
       }
 
       if (canon_index == 0) {
-	    NetEConst*xxx = make_default_word(net, net->vector_width());
+	    NetEConst*word = make_default_word(net, net->vector_width());
+	    NetExpr*xxx = word;
+	    if (unpacked_struct_type(net->net_type())) {
+		  xxx = new NetEConst(net->net_type(), word->value());
+		  delete word;
+		  xxx = cast_struct_members(xxx, net->net_type());
+		  eval_expr(xxx);
+	    }
 	    xxx->set_line(*this);
 	    return xxx;
       }
@@ -11722,6 +11734,10 @@ NetExpr* PEIdent::elaborate_expr_net_word_(Design*des, NetScope*scope,
                                            need_const);
 
       ivl_assert(*this, word_sel == index_component_t::SEL_NONE);
+
+	// The value is undefined if the index is out of range.
+      if (!dynamic_cast<const NetEConst*>(canon_index))
+	    return cast_struct_members(res, net->net_type());
 
       return res;
 }
@@ -13113,6 +13129,20 @@ NetExpr*PETernary::elaborate_condition_(Design*des, NetScope*scope,
 }
 
 /*
+ * Make a ternary whose alternatives have the given type. If the condition is
+ * x, then the result is a blend of both alternatives that can have x bits. In
+ * the value of an unpacked struct the 2-state members must not get these.
+ */
+static NetExpr* make_ternary(const LineInfo&loc, NetExpr*con, NetExpr*tru,
+			     NetExpr*fal, ivl_type_t type)
+{
+      const bool can_blend = con->expr_type() != IVL_VT_BOOL;
+      NetETernary*res = new NetETernary(con, tru, fal, type);
+      res->set_line(loc);
+      return can_blend ? cast_struct_members(res, type) : res;
+}
+
+/*
  * Elaborate the Ternary operator. I know that the expressions were
  * parsed so I can presume that they exist, and call elaboration
  * methods. If any elaboration fails, then give up and return 0.
@@ -13209,9 +13239,7 @@ NetExpr*PETernary::elaborate_expr(Design*des, NetScope*scope,
 		  delete fal;
 		  return nullptr;
 	    }
-	    NetETernary*res = new NetETernary(con, tru, fal, struct_type);
-	    res->set_line(*this);
-	    return res;
+	    return make_ternary(*this, con, tru, fal, struct_type);
       }
 
       ivl_variable_type_t tru_type = NetETernary::operand_type(tru);
@@ -13291,9 +13319,7 @@ NetExpr*PETernary::elaborate_expr(Design*des, NetScope*scope,
 	    }
       }
 
-      NetETernary*res = new NetETernary(con, tru, fal, type);
-      res->set_line(*this);
-      return res;
+      return make_ternary(*this, con, tru, fal, type);
 }
 
 /*

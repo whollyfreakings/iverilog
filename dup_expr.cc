@@ -69,6 +69,13 @@ NetEBBits* NetEBBits::dup_expr() const
       return tmp;
 }
 
+NetEBCast2* NetEBCast2::dup_expr() const
+{
+      NetEBCast2*tmp = new NetEBCast2(left_->dup_expr(), net_type());
+      tmp->set_line(*this);
+      return tmp;
+}
+
 NetEBComp* NetEBComp::dup_expr() const
 {
       NetEBComp*tmp = new NetEBComp(op_, left_->dup_expr(), right_->dup_expr());

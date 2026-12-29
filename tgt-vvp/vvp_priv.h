@@ -237,9 +237,13 @@ extern void draw_eval_ternary(ivl_expr_t expr, void(*draw_eval)(ivl_expr_t),
                               const char*blend);
 
 /*
- * Return true if the signal is the return value of a function.
+ * Return true if the signal is the return value of a function, and the code
+ * for the definition of that function is generated. The value is on the stack
+ * then. The value of a static function is also in a variable between the calls,
+ * and other code uses that variable.
  */
 extern int signal_is_return_value(ivl_signal_t sig);
+extern bool drawing_function;
 
 extern int number_is_unknown(ivl_expr_t ex);
 extern int number_is_immediate(ivl_expr_t ex, unsigned lim_wid, int negative_is_ok);

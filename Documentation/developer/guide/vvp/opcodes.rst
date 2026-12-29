@@ -350,6 +350,12 @@ value stack.
 Pop a value from the vec4 stack, convert it using Verilog rules to a
 vector2 (binary) value, and push the result.
 
+* %cast2/mask
+
+Pop a mask from the vec4 stack, and then a value of the same width. Convert
+the bits of the value whose bit in the mask is 1 like %cast2 does, and push
+the result. The other bits do not change.
+
 * %cast/vec2/dar <wid>
 
 Pop a dynamic array value from the object stack, convert it to a 2-state

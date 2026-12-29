@@ -20,6 +20,7 @@
  */
 
 # include  "ivl_target.h"
+# include  "verinum.h"
 # include  <list>
 # include  <vector>
 # include  <climits>
@@ -48,6 +49,12 @@ class ivl_type_s {
 	// for an unpacked struct if its members allow it. Use packed() for
 	// the rules of the language, and this method for the storage.
       virtual bool vector_storage(void) const;
+
+	// For a type with vector_storage(), return the initial value of a
+	// variable of this type, and return which bits of the vector are
+	// 2-state. The bits of an unpacked struct can be a mix of both.
+      virtual verinum default_value(void) const;
+      virtual verinum two_state_bits(void) const;
 
 	// Some types have a base variable type. This is the bit type
 	// for packed data types, or IVL_VT_DARRAY or IVL_VT_CLASS for

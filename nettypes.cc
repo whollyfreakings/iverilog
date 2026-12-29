@@ -45,6 +45,18 @@ long ivl_type_s::packed_width(void) const
       return 1;
 }
 
+verinum ivl_type_s::default_value(void) const
+{
+      return verinum(base_type() == IVL_VT_BOOL ? verinum::V0 : verinum::Vx,
+		     packed_width());
+}
+
+verinum ivl_type_s::two_state_bits(void) const
+{
+      return verinum(base_type() == IVL_VT_BOOL ? verinum::V1 : verinum::V0,
+		     packed_width());
+}
+
 bool ivl_type_s::vector_storage(void) const
 {
       return packed();

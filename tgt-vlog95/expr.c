@@ -418,6 +418,12 @@ static void emit_expr_binary(ivl_scope_t scope, ivl_expr_t expr, unsigned wid,
       ivl_expr_t oper2 = ivl_expr_oper2(expr);
       unsigned can_skip_unsigned = calc_can_skip_unsigned(oper1, oper2);
 
+	/* A cast is a noop. */
+      if (ivl_expr_opcode(expr) == '2') {
+	    emit_expr(scope, oper1, 0, 0, 0, 0);
+	    return;
+      }
+
       switch (ivl_expr_opcode(expr)) {
 	case '+': oper = "+"; break;
 	case '-': oper = "-"; break;

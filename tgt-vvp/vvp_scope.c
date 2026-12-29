@@ -277,14 +277,19 @@ static unsigned is_netlist_signal(const ivl_net_logic_t net, ivl_nexus_t nex)
       return rtn;
 }
 
-int signal_is_return_value(ivl_signal_t sig)
+bool drawing_function = false;
+
+static bool signal_is_function_result(ivl_signal_t sig)
 {
       ivl_scope_t sig_scope = ivl_signal_scope(sig);
       if (ivl_scope_type(sig_scope) != IVL_SCT_FUNCTION)
-	    return 0;
-      if (strcmp(ivl_signal_basename(sig), ivl_scope_basename(sig_scope)) == 0)
-	    return 1;
-      return 0;
+	    return false;
+      return strcmp(ivl_signal_basename(sig), ivl_scope_basename(sig_scope)) == 0;
+}
+
+int signal_is_return_value(ivl_signal_t sig)
+{
+      return drawing_function && signal_is_function_result(sig);
 }
 
 /*
@@ -468,7 +473,7 @@ static void draw_reg_in_scope(ivl_signal_t sig)
 
 	/* Special Case: If this variable is the return value of an automatic
            function, then it doesn't need to exist as an actual variable. */
-      if (ivl_scope_is_auto(ivl_signal_scope(sig)) && signal_is_return_value(sig)) {
+      if (ivl_scope_is_auto(ivl_signal_scope(sig)) && signal_is_function_result(sig)) {
             if (ivl_signal_data_type(sig)==IVL_VT_REAL) {
                   fprintf(vvp_out, "; Variable %s is REAL return value of scope S_%p\n",
                           ivl_signal_basename(sig), ivl_signal_scope(sig));

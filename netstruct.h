@@ -86,6 +86,9 @@ class netstruct_t : public LineInfo, public ivl_type_s {
 	// IVL_VT_NO_TYPE if it is not stored as a vector.
       ivl_variable_type_t base_type() const override;
 
+      verinum default_value() const override;
+      verinum two_state_bits() const override;
+
     private:
       bool test_compatibility(ivl_type_t that) const override;
       bool test_equivalence(ivl_type_t that) const override;

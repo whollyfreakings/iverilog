@@ -24,6 +24,7 @@
 # include  <cstdlib>
 # include  "netlist.h"
 # include  "netmisc.h"
+# include  "struct_init.h"
 # include  "functor.h"
 # include  "compiler.h"
 # include  "ivl_assert.h"
@@ -66,12 +67,24 @@ void cprop_functor::signal(Design*des, NetNet*obj)
       for (unsigned idx = 0; idx < obj->pin_count(); idx += 1) {
 	    if (obj->pin(idx).nexus()->drivers_present())
 		  continue;
-	    NetNet*val = obj->data_type() == IVL_VT_BOOL
-	                 ? make_const_0(des, obj->scope(), obj->vector_width())
-	                 : make_const_x(des, obj->scope(), obj->vector_width());
+	    NetNet*val = make_const_net(des, obj->scope(),
+					 variable_default_value(obj));
 	    connect(obj->pin(idx), val->pin(0));
 	    count += 1;
       }
+}
+
+/*
+ * Make a constant that drives some bits of a variable with the default value.
+ */
+static NetNet* make_default_part(Design*des, NetScope*scope, const NetNet*sig,
+				 unsigned off, unsigned wid)
+{
+      const verinum value = variable_default_value(sig);
+      verinum part (verinum::Vx, wid);
+      for (unsigned idx = 0 ; idx < wid ; idx += 1)
+	    part.set(idx, value[off + idx]);
+      return make_const_net(des, scope, part);
 }
 
 void cprop_functor::lpm_add_sub(Design*, NetAddSub*)
@@ -269,7 +282,7 @@ void cprop_functor::lpm_part_select(Design*des, NetPartSelect*obj)
       vector<NetPartSelect*> obj_set;
 
       bool output_2_state = false;
-      bool output_variable = false;
+      const NetNet*output_variable = nullptr;
       bool preserve_strength = !disable_concatz_generation;
 
       for (Link*cur = nex->first_nlink() ; cur ; cur = cur->next_nlink()) {
@@ -287,7 +300,7 @@ void cprop_functor::lpm_part_select(Design*des, NetPartSelect*obj)
 	    if (net_obj && net_obj->coerced_to_uwire()) {
 		  preserve_strength = false;
 		  if (net_obj->peek_lref() == 0)
-			output_variable = true;
+			output_variable = net_obj;
 	    }
 
 	      // If this is an input (or passive) then ignore it.
@@ -388,7 +401,8 @@ void cprop_functor::lpm_part_select(Design*des, NetPartSelect*obj)
 		  NetNet*val = output_2_state
                              ? make_const_0(des, scope, cobj->base()-off)
                              : output_variable
-                             ? make_const_x(des, scope, cobj->base()-off)
+                             ? make_default_part(des, scope, output_variable,
+						 off, cobj->base()-off)
                              : make_const_z(des, scope, cobj->base()-off);
 		  connect(cncat->pin(concat_pin), val->pin(0));
 		  concat_pin += 1;
@@ -402,7 +416,8 @@ void cprop_functor::lpm_part_select(Design*des, NetPartSelect*obj)
 	    NetNet*val = output_2_state
                        ? make_const_0(des, scope, sig_width-off)
                        : output_variable
-                       ? make_const_x(des, scope, sig_width-off)
+                       ? make_default_part(des, scope, output_variable,
+					   off, sig_width-off)
                        : make_const_z(des, scope, sig_width-off);
 	    connect(cncat->pin(concat_pin), val->pin(0));
 	    concat_pin += 1;

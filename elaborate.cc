@@ -54,6 +54,7 @@
 # include  "netscalar.h"
 # include  "netclass.h"
 # include  "netmisc.h"
+# include  "struct_init.h"
 # include  "struct_part.h"
 # include  "PModport.h"
 # include  "util.h"
@@ -3825,6 +3826,10 @@ NetProc* PBlock::elaborate(Design*des, NetScope*scope) const
 	      // block. For static scopes, put them in a separate process
 	      // that will be executed at the start of simulation.
 	    if (nscope->is_auto()) {
+		  vector<NetProc*> struct_inits;
+		  struct_init_statements(nscope, struct_inits);
+		  for (NetProc*tmp : struct_inits)
+			cur->append(tmp);
 		  for (unsigned idx = 0; idx < var_inits.size(); idx += 1) {
 			NetProc*tmp = var_inits[idx]->elaborate(des, nscope);
 			if (tmp) cur->append(tmp);
@@ -7930,8 +7935,10 @@ void PFunction::elaborate(Design*des, NetScope*scope) const
 	      // Get the NetBlock of the statement. If it is not a
 	      // NetBlock then create one to wrap the initialization
 	      // statements and the original statement.
+	    vector<NetProc*> struct_inits;
+	    struct_init_statements(scope, struct_inits);
 	    NetBlock*blk = dynamic_cast<NetBlock*> (st);
-	    if ((blk == 0) && (var_inits.size() > 0)) {
+	    if ((blk == 0) && (var_inits.size() > 0 || struct_inits.size() > 0)) {
 		  blk = new NetBlock(NetBlock::SEQU, 0);
 		  blk->set_line(*this);
 		  blk->append(st);
@@ -7941,6 +7948,8 @@ void PFunction::elaborate(Design*des, NetScope*scope) const
 		  NetProc*tmp = var_inits[idx-1]->elaborate(des, scope);
 		  if (tmp) blk->prepend(tmp);
 	    }
+	    for (unsigned idx = struct_inits.size(); idx > 0; idx -= 1)
+		  blk->prepend(struct_inits[idx-1]);
       } else {
 	    elaborate_var_inits_(des, scope);
       }
@@ -8169,8 +8178,10 @@ void PTask::elaborate(Design*des, NetScope*task) const
 	      // Get the NetBlock of the statement. If it is not a
 	      // NetBlock then create one to wrap the initialization
 	      // statements and the original statement.
+	    vector<NetProc*> struct_inits;
+	    struct_init_statements(task, struct_inits);
 	    NetBlock*blk = dynamic_cast<NetBlock*> (st);
-	    if ((blk == 0) && (var_inits.size() > 0)) {
+	    if ((blk == 0) && (var_inits.size() > 0 || struct_inits.size() > 0)) {
 		  blk = new NetBlock(NetBlock::SEQU, 0);
 		  blk->set_line(*this);
 		  blk->append(st);
@@ -8180,6 +8191,8 @@ void PTask::elaborate(Design*des, NetScope*task) const
 		  NetProc*tmp = var_inits[idx-1]->elaborate(des, task);
 		  if (tmp) blk->prepend(tmp);
 	    }
+	    for (unsigned idx = struct_inits.size(); idx > 0; idx -= 1)
+		  blk->prepend(struct_inits[idx-1]);
       } else {
 	    elaborate_var_inits_(des, task);
       }
@@ -10134,14 +10147,24 @@ bool PScope::elaborate_behaviors_(Design*des, NetScope*scope) const
 
 bool LexicalScope::elaborate_var_inits_(Design*des, NetScope*scope) const
 {
-      if (var_inits.size() == 0)
+	// The variables of the other scopes are initialized when the whole
+	// design is elaborated.
+      vector<NetProc*> struct_inits;
+      if (scope->type() == NetScope::FUNC || scope->type() == NetScope::TASK ||
+	  scope->type() == NetScope::BEGIN_END ||
+	  scope->type() == NetScope::FORK_JOIN)
+	    struct_init_statements(scope, struct_inits);
+
+      if (var_inits.size() == 0 && struct_inits.size() == 0)
 	    return true;
 
       NetProc*proc = 0;
-      if (var_inits.size() == 1) {
+      if (var_inits.size() == 1 && struct_inits.size() == 0) {
 	    proc = var_inits[0]->elaborate(des, scope);
       } else {
 	    NetBlock*blk = new NetBlock(NetBlock::SEQU, 0);
+	    for (NetProc*tmp : struct_inits)
+		  blk->append(tmp);
 	    bool flag = true;
 	    for (unsigned idx = 0; idx < var_inits.size(); idx += 1) {
 		  NetProc*tmp = var_inits[idx]->elaborate(des, scope);

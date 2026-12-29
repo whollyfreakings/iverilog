@@ -2316,6 +2316,23 @@ ivl_variable_type_t NetEBBits::expr_type() const
       return IVL_VT_BOOL;
 }
 
+NetEBCast2::NetEBCast2(NetExpr*val, ivl_type_t type)
+: NetEBinary('2', val, new NetEConst(type->two_state_bits()),
+	     val->expr_width(), false)
+{
+      ivl_assert(*val, val->expr_width() == (unsigned long)type->packed_width());
+      set_net_type(type);
+}
+
+NetEBCast2::~NetEBCast2()
+{
+}
+
+ivl_variable_type_t NetEBCast2::expr_type() const
+{
+      return net_type()->base_type();
+}
+
 NetEBinary::NetEBinary(char op__, NetExpr*l, NetExpr*r, unsigned wid, bool signed_flag)
 : op_(op__), left_(l), right_(r)
 {

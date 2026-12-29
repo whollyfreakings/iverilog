@@ -2075,6 +2075,23 @@ bool of_CAST_CLASS(vthread_t thr, vvp_code_t cp)
 }
 
 /*
+ * %cast2/mask
+ */
+bool of_CAST2_MASK(vthread_t thr, vvp_code_t)
+{
+      vvp_vector4_t mask = thr->pop_vec4();
+      vvp_vector4_t&val = thr->peek_vec4();
+      assert(val.size() == mask.size());
+
+      for (unsigned idx = 0 ; idx < val.size() ; idx += 1) {
+	    if (mask.value(idx) == BIT4_1 && val.value(idx) != BIT4_1)
+		  val.set_bit(idx, BIT4_0);
+      }
+
+      return true;
+}
+
+/*
  * %cast2
  */
 bool of_CAST2(vthread_t thr, vvp_code_t)

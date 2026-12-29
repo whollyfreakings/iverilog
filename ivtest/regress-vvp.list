@@ -1777,11 +1777,13 @@ sv_unit_order_variable_fail	vvp_tests/sv_unit_order_variable_fail.json
 sv_unit_port_instance_name	vvp_tests/sv_unit_port_instance_name.json
 sv_unit_separate_scopes		vvp_tests/sv_unit_separate_scopes.json
 sv_unit_symbol_kinds_instance_name	vvp_tests/sv_unit_symbol_kinds_instance_name.json
+sv_ustruct_2state		vvp_tests/sv_ustruct_2state.json
 sv_ustruct_array		vvp_tests/sv_ustruct_array.json
 sv_ustruct_assign_fail		vvp_tests/sv_ustruct_assign_fail.json
 sv_ustruct_equality		vvp_tests/sv_ustruct_equality.json
 sv_ustruct_equality_fail	vvp_tests/sv_ustruct_equality_fail.json
 sv_ustruct_func			vvp_tests/sv_ustruct_func.json
+sv_ustruct_func_static		vvp_tests/sv_ustruct_func_static.json
 sv_ustruct_index		vvp_tests/sv_ustruct_index.json
 sv_ustruct_inout		vvp_tests/sv_ustruct_inout.json
 sv_ustruct_member		vvp_tests/sv_ustruct_member.json
@@ -1790,6 +1792,7 @@ sv_ustruct_net			vvp_tests/sv_ustruct_net.json
 sv_ustruct_operand_fail		vvp_tests/sv_ustruct_operand_fail.json
 sv_ustruct_param		vvp_tests/sv_ustruct_param.json
 sv_ustruct_param_fail		vvp_tests/sv_ustruct_param_fail.json
+sv_ustruct_param_range		vvp_tests/sv_ustruct_param_range.json
 sv_ustruct_param_select_fail	vvp_tests/sv_ustruct_param_select_fail.json
 sv_ustruct_part_index		vvp_tests/sv_ustruct_part_index.json
 sv_ustruct_pattern		vvp_tests/sv_ustruct_pattern.json
