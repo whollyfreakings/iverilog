@@ -74,6 +74,11 @@ NetNet* PExpr::elaborate_bi_net(Design*, NetScope*, bool) const
       return 0;
 }
 
+ivl_type_t PExpr::find_type(Design*, NetScope*) const
+{
+      return nullptr;
+}
+
 bool PExpr::is_collapsible_net(Design*, NetScope*, NetNet::PortType) const
 {
       return false;

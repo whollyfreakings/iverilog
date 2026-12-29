@@ -19,7 +19,9 @@
 
 # include  "nettypes.h"
 # include  "netenum.h"
+# include  "netparray.h"
 # include  "netstruct.h"
+# include  "netvector.h"
 # include  <iostream>
 # include  <cassert>
 
@@ -87,6 +89,67 @@ bool ivl_type_s::type_equivalent(ivl_type_t that) const
 	    return true;
 
       return test_equivalence(that);
+}
+
+/*
+ * Collect the dimensions of an array type, also if the element type is an
+ * array of the same kind, and return the type of the innermost element.
+ */
+template <class ARRAY>
+static ivl_type_t array_leaf_type(ivl_type_t type, netranges_t&dims)
+{
+      while (const ARRAY*array = dynamic_cast<const ARRAY*>(type)) {
+	    const netranges_t&cur = array->static_dimensions();
+	    dims.insert(dims.end(), cur.begin(), cur.end());
+	    type = array->element_type();
+      }
+      return type;
+}
+
+static bool packed_types_matching(ivl_type_t a, ivl_type_t b)
+{
+      if (a->get_signed() != b->get_signed())
+	    return false;
+
+      netranges_t a_dims, b_dims;
+      a = array_leaf_type<netparray_t>(a, a_dims);
+      b = array_leaf_type<netparray_t>(b, b_dims);
+
+      const netvector_t*a_vec = dynamic_cast<const netvector_t*>(a);
+      const netvector_t*b_vec = dynamic_cast<const netvector_t*>(b);
+      if (!a_vec || !b_vec)
+	    return a == b && a_dims == b_dims;
+
+	// The elements of a vector are unsigned.
+      if (!a_dims.empty() || !b_dims.empty()) {
+	    if ((!a_dims.empty() && a->get_signed())
+		!= (!b_dims.empty() && b->get_signed()))
+		  return false;
+      }
+
+      const netranges_t&a_vec_dims = a_vec->packed_dims();
+      const netranges_t&b_vec_dims = b_vec->packed_dims();
+      a_dims.insert(a_dims.end(), a_vec_dims.begin(), a_vec_dims.end());
+      b_dims.insert(b_dims.end(), b_vec_dims.begin(), b_vec_dims.end());
+      return a->base_type() == b->base_type() && a_dims == b_dims;
+}
+
+bool ivl_type_s::type_matching(ivl_type_t that) const
+{
+      if (this == that)
+	    return true;
+
+      netranges_t dims, that_dims;
+      ivl_type_t leaf = array_leaf_type<netuarray_t>(this, dims);
+      ivl_type_t that_leaf = array_leaf_type<netuarray_t>(that, that_dims);
+      if (dims != that_dims)
+	    return false;
+      if (leaf == that_leaf)
+	    return true;
+
+	// Other types, such as an enum or a struct, only match themselves.
+      return leaf->packed() && that_leaf->packed()
+	    && packed_types_matching(leaf, that_leaf);
 }
 
 bool ivl_type_s::test_equivalence(ivl_type_t) const

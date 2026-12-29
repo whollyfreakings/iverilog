@@ -1010,6 +1010,13 @@ ivl_type_t PEAssignPattern::elaborate_pattern_type_(Design *des,
       return type_->elaborate_type(des, scope);
 }
 
+ivl_type_t PEAssignPattern::find_type(Design *des, NetScope *scope) const
+{
+      if (!type_ || !type_->test_type(des, scope))
+	    return nullptr;
+      return type_->elaborate_type(des, scope);
+}
+
 unsigned PEAssignPattern::test_width(Design *des, NetScope *scope,
 				     width_mode_t&)
 {
@@ -1121,26 +1128,20 @@ NetExpr*PEAssignPattern::elaborate_expr(Design*des, NetScope*scope,
       }
 
       if (auto parray_type = dynamic_cast<const netparray_t*>(ntype)) {
-	    ivl_type_t etype = parray_type->element_type();
-	    if (recurse_default_ && default_recurses_(etype)) {
-		  NetExpr *elem = elaborate_expr(des, scope, etype, flags);
-		  if (!elem)
-			return nullptr;
-		  NetEConcat *res = new NetEConcat(1, parray_type->packed_width() /
-						      etype->packed_width(),
-						   parray_type->base_type());
-		  res->set(0, elem);
-		  res->set_line(*this);
-		  return res;
-	    }
-	    return elaborate_expr_packed_(des, scope, parray_type->base_type(),
+	    if (inherited_)
+		  return elaborate_expr_inherited_(des, scope, ntype, need_const);
+	    return elaborate_expr_packed_(des, scope, ntype,
+					  parray_type->base_type(),
 					  parray_type->packed_width(),
 					  parray_type->slice_dimensions(), 0,
 					  need_const);
       }
 
       if (auto vector_type = dynamic_cast<const netvector_t*>(ntype)) {
-	    return elaborate_expr_packed_(des, scope, vector_type->base_type(),
+	    if (inherited_)
+		  return elaborate_expr_inherited_(des, scope, ntype, need_const);
+	    return elaborate_expr_packed_(des, scope, ntype,
+					  vector_type->base_type(),
 					  vector_type->packed_width(),
 					  vector_type->slice_dimensions(), 0,
 					  need_const);
@@ -1239,10 +1240,138 @@ bool PEAssignPattern::expand_repeat_(Design *des, NetScope *scope,
       return ok;
 }
 
+PExpr* PEAssignPattern::find_type_item_(Design *des, NetScope *scope,
+					ivl_type_t type) const
+{
+	// The last matching type is used (IEEE1800-2017 10.9.2).
+      PExpr *res = nullptr;
+      for (const auto &item : keyed_) {
+	    if (!item.key->test_type(des, scope))
+		  continue;
+	    ivl_type_t key = item.key->elaborate_type(des, scope);
+	    if (key && key->type_matching(type))
+		  res = item.value;
+      }
+      return res;
+}
+
+NetExpr* PEAssignPattern::report_no_item_(Design *des, ivl_type_t type) const
+{
+      cerr << get_fileline() << ": error: Assignment pattern has no value for"
+	   << " an array element of type `" << *type << "` and no default."
+	   << endl;
+      des->errors++;
+      return nullptr;
+}
+
+PExpr* PEAssignPattern::find_default_item_(Design *des, NetScope *scope,
+					   ivl_type_t type,
+					   PExpr *inherited) const
+{
+      if (PExpr *item = find_type_item_(des, scope, type))
+	    return item;
+      if (!inherited || !default_recurses_(type))
+	    return default_;
+
+	// A default of the type of the element is its value.
+      if (default_) {
+	    ivl_type_t default_type = default_->find_type(des, scope);
+	    if (default_type && default_type->type_matching(type))
+		  return default_;
+      }
+      return inherited;
+}
+
+PExpr* PEAssignPattern::inherited_pattern_(Design *des, NetScope *scope) const
+{
+      if (inherited_)
+	    return const_cast<PEAssignPattern*>(this);
+
+      list<pattern_item_t> items;
+      for (const auto &item : keyed_) {
+	    if (item.key->test_type(des, scope))
+		  items.push_back(item);
+      }
+
+	// If there is only a default that is a pattern, then this is the
+	// pattern for the element.
+      auto default_pattern = dynamic_cast<PEAssignPattern*>(default_);
+      if (items.empty() && (!default_ || (default_pattern && !default_pattern->type_)))
+	    return default_;
+
+      if (default_)
+	    items.push_back({nullptr, default_});
+      PEAssignPattern *res = new PEAssignPattern(items);
+      res->set_line(*this);
+      res->inherited_ = true;
+      return res;
+}
+
+/*
+ * Return the type of the elements of a packed array.
+ */
+static ivl_type_t packed_element_type_(ivl_type_t type)
+{
+      if (auto parray_type = dynamic_cast<const netparray_t*>(type)) {
+	    netranges_t dims = parray_type->static_dimensions();
+	    dims.erase(dims.begin());
+	    if (dims.empty())
+		  return parray_type->element_type();
+	    return new netparray_t(dims, parray_type->element_type());
+      }
+
+      auto vector_type = dynamic_cast<const netvector_t*>(type);
+      if (!vector_type || vector_type->packed_dims().empty())
+	    return nullptr;
+      netranges_t dims = vector_type->packed_dims();
+      dims.erase(dims.begin());
+      return new netvector_t(dims, vector_type->base_type());
+}
+
+/*
+ * All elements of a dimension of a packed array have the same type, so they
+ * also have the same value.
+ */
+NetExpr* PEAssignPattern::elaborate_expr_inherited_(Design *des, NetScope *scope,
+						    ivl_type_t type,
+						    bool need_const) const
+{
+      const ivl_type_t elem_type = packed_element_type_(type);
+      ivl_assert(*this, elem_type);
+      const unsigned count = type->packed_width() / elem_type->packed_width();
+
+      PExpr *item = find_default_item_(des, scope, elem_type,
+				       const_cast<PEAssignPattern*>(this));
+      if (!item)
+	    return report_no_item_(des, elem_type);
+      NetExpr *elem = elaborate_rval_expr(des, scope, elem_type, item, need_const);
+      if (!elem)
+	    return nullptr;
+      if (elem->expr_width() != (unsigned long)elem_type->packed_width())
+	    elem = cast_to_width(elem, elem_type->packed_width(),
+				 elem->has_sign(), *item);
+
+      NetEConcat *res = new NetEConcat(1, count, type->base_type());
+      res->set(0, elem);
+      res->set_line(*this);
+      return res;
+}
+
 bool PEAssignPattern::expand_keyed_array_(Design *des, NetScope *scope,
 					  const netrange_t &range,
+					  ivl_type_t elem_type,
 					  vector<PExpr*> &items) const
 {
+	// The keys of an inherited pattern are types.
+      if (inherited_) {
+	    PExpr *item = find_default_item_(des, scope, elem_type,
+					     const_cast<PEAssignPattern*>(this));
+	    items.assign(range.width(), item);
+	    if (!item)
+		  report_no_item_(des, elem_type);
+	    return item;
+      }
+
       bool ok = true;
       const long msb = range.get_msb();
       const long lsb = range.get_lsb();
@@ -1289,11 +1418,17 @@ bool PEAssignPattern::expand_keyed_array_(Design *des, NetScope *scope,
 	    delete key;
       }
 
+	// All elements have the same type, and so the same default value.
+      PExpr *default_item = default_;
+      if (default_ && !dynamic_cast<const netuarray_t*>(elem_type))
+	    default_item = find_default_item_(des, scope, elem_type,
+					      inherited_pattern_(des, scope));
+
       for (size_t pos = 0; pos < items.size(); pos++) {
 	    if (items[pos])
 		  continue;
-	    if (default_) {
-		  items[pos] = default_;
+	    if (default_item) {
+		  items[pos] = default_item;
 	    } else if (ok) {
 		  cerr << get_fileline() << ": error: Assignment pattern has no"
 		       << " value for index "
@@ -1307,7 +1442,7 @@ bool PEAssignPattern::expand_keyed_array_(Design *des, NetScope *scope,
       return ok;
 }
 
-bool PEAssignPattern::expand_keyed_struct_(Design *des,
+bool PEAssignPattern::expand_keyed_struct_(Design *des, NetScope *scope,
 					   const netstruct_t *struct_type,
 					   vector<PExpr*> &items) const
 {
@@ -1316,6 +1451,12 @@ bool PEAssignPattern::expand_keyed_struct_(Design *des,
       items.assign(members.size(), nullptr);
 
       for (const auto &item : keyed_) {
+	    if (item.key->test_type(des, scope)) {
+		  if (!item.key->elaborate_type(des, scope))
+			ok = false;
+		  continue;
+	    }
+
 	    const PEIdent *id = dynamic_cast<const PEIdent*>(item.key);
 	    if (!id || id->path().is_scoped() || id->path().size() != 1 ||
 	        !id->path().back().index.empty()) {
@@ -1348,24 +1489,18 @@ bool PEAssignPattern::expand_keyed_struct_(Design *des,
 	    }
       }
 
-	// A plain default value for a member that is itself a struct or an
-	// array applies to the elements of that member (IEEE 1800-2017
-	// 10.9.2), so wrap it in a default-only pattern for the member.
-      PExpr *member_default = default_;
-      if (default_ && !dynamic_cast<PEAssignPattern*>(default_)) {
-	    list<pattern_item_t> dflt;
-	    dflt.push_back({nullptr, default_});
-	    member_default = new PEAssignPattern(dflt);
-	    member_default->set_line(*this);
-	    static_cast<PEAssignPattern*>(member_default)->recurse_default_ = true;
-      }
+	// The types and the default apply to the elements of a member that is
+	// itself a struct or an array, and is not listed by its name or type
+	// (IEEE 1800-2017 10.9.2).
+      PExpr *inherited = inherited_pattern_(des, scope);
 
       for (size_t idx = 0; idx < items.size(); idx++) {
 	    if (items[idx])
 		  continue;
-	    if (default_) {
-		  ivl_type_t mtype = members[idx].net_type;
-		  items[idx] = default_recurses_(mtype) ? member_default : default_;
+	    if (PExpr *item = find_default_item_(des, scope,
+						 members[idx].net_type,
+						 inherited)) {
+		  items[idx] = item;
 	    } else if (ok) {
 		  cerr << get_fileline() << ": error: Assignment pattern has no"
 		       << " value for member `" << members[idx].name
@@ -1391,9 +1526,16 @@ NetExpr* PEAssignPattern::elaborate_expr_uarray_(Design *des, NetScope *scope,
       if (repeat_ && !expand_repeat_(des, scope, dims[cur_dim].width(),
 				     expanded))
 	    return nullptr;
-      if (is_keyed_() && !expand_keyed_array_(des, scope, dims[cur_dim],
-					      expanded))
-	    return nullptr;
+      if (is_keyed_()) {
+	    ivl_type_t elem_type = uarray_type->element_type();
+	    if (cur_dim + 1 < dims.size()) {
+		  const netranges_t rest(dims.begin() + cur_dim + 1, dims.end());
+		  elem_type = new netuarray_t(rest, elem_type);
+	    }
+	    if (!expand_keyed_array_(des, scope, dims[cur_dim], elem_type,
+				     expanded))
+		  return nullptr;
+      }
       const vector<PExpr*> &parms = (repeat_ || is_keyed_()) ? expanded : parms_;
 
       if (dims[cur_dim].width() != parms.size()) {
@@ -1469,6 +1611,7 @@ NetExpr* PEAssignPattern::elaborate_expr_uarray_(Design *des, NetScope *scope,
 }
 
 NetExpr* PEAssignPattern::elaborate_expr_packed_(Design *des, NetScope *scope,
+						 ivl_type_t type,
 						 ivl_variable_type_t base_type,
 						 unsigned int width,
 						 const netranges_t &dims,
@@ -1486,8 +1629,9 @@ NetExpr* PEAssignPattern::elaborate_expr_packed_(Design *des, NetScope *scope,
       if (repeat_ && !expand_repeat_(des, scope, dims[cur_dim].width(),
 				     expanded))
 	    return nullptr;
+      const ivl_type_t elem_type = packed_element_type_(type);
       if (is_keyed_() && !expand_keyed_array_(des, scope, dims[cur_dim],
-					      expanded))
+					      elem_type, expanded))
 	    return nullptr;
       const vector<PExpr*> &parms = (repeat_ || is_keyed_()) ? expanded : parms_;
 
@@ -1510,12 +1654,10 @@ NetExpr* PEAssignPattern::elaborate_expr_packed_(Design *des, NetScope *scope,
 	    // generic elaborate_expr() API and assigment patterns is the only
 	    // place where we need it.
 	    const auto ap = dynamic_cast<PEAssignPattern*>(parms[idx]);
-	    if (recurse_default_ && parms[idx] == default_ &&
-	        cur_dim + 1 < dims.size())
-		  expr = elaborate_expr_packed_(des, scope, base_type, width,
-						dims, cur_dim, need_const);
+	    if (ap && dynamic_cast<const netstruct_t*>(elem_type))
+		  expr = elaborate_rval_expr(des, scope, elem_type, ap, need_const);
 	    else if (ap)
-		  expr = ap->elaborate_expr_packed_(des, scope, base_type,
+		  expr = ap->elaborate_expr_packed_(des, scope, elem_type, base_type,
 						    width, dims, cur_dim, need_const);
 	    else
 		  expr = elaborate_rval_expr(des, scope, nullptr,
@@ -1537,7 +1679,7 @@ NetExpr* PEAssignPattern::elaborate_expr_struct_(Design *des, NetScope *scope,
       vector<PExpr*> expanded;
       if (repeat_ && !expand_repeat_(des, scope, members.size(), expanded))
 	    return nullptr;
-      if (is_keyed_() && !expand_keyed_struct_(des, struct_type, expanded))
+      if (is_keyed_() && !expand_keyed_struct_(des, scope, struct_type, expanded))
 	    return nullptr;
       const vector<PExpr*> &parms = (repeat_ || is_keyed_()) ? expanded : parms_;
 
@@ -3583,6 +3725,30 @@ unsigned PECallFunction::test_width(Design*des, NetScope*scope,
 
       ivl_assert(*this, 0);
       return 0;
+}
+
+ivl_type_t PECallFunction::find_type(Design*des, NetScope*scope) const
+{
+      if (chain_prefix_ || path_.size() == 0 || peek_tail_name(path_)[0] == '$')
+	    return nullptr;
+
+      symbol_search_results sr;
+      if (!symbol_search(this, des, scope, path_, lexical_pos(), &sr,
+			 SYMBOL_SEARCH_ALLOW_FORWARD_REFERENCE |
+			 SYMBOL_SEARCH_QUIET))
+	    return nullptr;
+
+      if (test_function_return_value(sr))
+	    return sr.net->net_type();
+      if (!sr.is_scope())
+	    return nullptr;
+
+      NetFuncDef*def = find_function_definition(des, scope, sr.scope);
+      if (!def || def->is_void())
+	    return nullptr;
+      NetScope*dscope = def->scope();
+      const NetNet*res = dscope->find_signal(dscope->basename());
+      return res ? res->net_type() : nullptr;
 }
 
 NetExpr*PECallFunction::cast_to_width_(NetExpr*expr, unsigned wid) const
@@ -7144,6 +7310,13 @@ PECast::target_info_t PECast::resolve_target_(Design *des,
       return target_info;
 }
 
+ivl_type_t PECast::find_type(Design *des, NetScope *scope) const
+{
+      if (!target_->test_type(des, scope))
+	    return nullptr;
+      return target_for_scope_(des, scope).type;
+}
+
 PECast::target_info_t PECast::target_for_scope_(Design *des,
 						 NetScope *scope) const
 {
@@ -8498,6 +8671,18 @@ NetExpr* PEIdent::calculate_up_do_base_(Design*des, NetScope*scope,
 
       NetExpr*tmp = elab_and_eval(des, scope, index_tail.msb, -1, need_const);
       return tmp;
+}
+
+ivl_type_t PEIdent::find_type(Design *des, NetScope *scope) const
+{
+      symbol_search_results sr;
+      if (!symbol_search(this, des, scope, path_, lexical_pos(), &sr,
+			 SYMBOL_SEARCH_QUIET))
+	    return nullptr;
+
+      unsigned int index_depth;
+      ivl_type_t type = resolve_type_(des, sr, index_depth);
+      return index_depth == 0 ? type : nullptr;
 }
 
 unsigned PEIdent::test_width_parameter_(const NetExpr *par, width_mode_t&mode)
@@ -12696,6 +12881,15 @@ NetEConst* PEString::elaborate_expr(Design*, NetScope*,
       tmp->set_line(*this);
 
       return tmp;
+}
+
+ivl_type_t PETernary::find_type(Design*des, NetScope*scope) const
+{
+      ivl_type_t tru_type = tru_->find_type(des, scope);
+      ivl_type_t fal_type = fal_->find_type(des, scope);
+      if (!tru_type || !fal_type || !tru_type->type_matching(fal_type))
+	    return nullptr;
+      return tru_type;
 }
 
 unsigned PETernary::test_width(Design*des, NetScope*scope, width_mode_t&mode)

@@ -62,6 +62,9 @@ class ivl_type_s {
         // Return true if "that" type is equivalent with this type as defined by
 	// the standard
       bool type_equivalent(ivl_type_t that) const;
+	// Return true if "that" type matches this type as defined by the
+	// standard (IEEE1800-2017 6.22.1). This is stricter than equivalence.
+      bool type_matching(ivl_type_t that) const;
 
       virtual std::ostream& debug_dump(std::ostream&) const;
 

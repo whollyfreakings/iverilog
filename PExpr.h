@@ -208,6 +208,11 @@ class PExpr : public LineInfo {
       virtual bool is_collapsible_net(Design*des, NetScope*scope,
                                       NetNet::PortType port_type) const;
 
+	// Return the type of a name, function call, cast or typed assignment
+	// pattern. This is nullptr for all other expressions, and if the type
+	// is not known. No errors are reported.
+      virtual ivl_type_t find_type(Design*des, NetScope*scope) const;
+
     protected:
       unsigned fix_width_(width_mode_t mode);
 
@@ -257,6 +262,8 @@ class PEAssignPattern : public PExpr {
       virtual NetExpr*elaborate_expr(Design*des, NetScope*scope,
 				     unsigned expr_wid,
                                      unsigned flags) const override;
+      ivl_type_t find_type(Design*des, NetScope*scope) const override;
+
     private:
       bool is_keyed_() const { return !keyed_.empty() || default_; }
 	// Elaborate the type of a typed pattern. Return nullptr after
@@ -270,10 +277,29 @@ class PEAssignPattern : public PExpr {
 	// dimension or a struct. Return false after reporting an error.
       bool expand_keyed_array_(Design *des, NetScope *scope,
 			       const netrange_t &range,
+			       ivl_type_t elem_type,
 			       std::vector<PExpr*> &items) const;
-      bool expand_keyed_struct_(Design *des, const netstruct_t *struct_type,
+      bool expand_keyed_struct_(Design *des, NetScope *scope,
+				const netstruct_t *struct_type,
 				std::vector<PExpr*> &items) const;
+	// Return the value of the last item with this type as its key.
+      PExpr* find_type_item_(Design *des, NetScope *scope,
+			     ivl_type_t type) const;
+	// Return the value of an element that is not listed by its index or
+	// name. This is `inherited` if the types and the default apply to the
+	// elements of the element. Return nullptr if there is no value.
+      PExpr* find_default_item_(Design *des, NetScope *scope, ivl_type_t type,
+				PExpr *inherited) const;
+	// Report that an array element has no value. Return nullptr.
+      NetExpr* report_no_item_(Design *des, ivl_type_t type) const;
+	// Return the pattern with the items that also apply to the elements
+	// of the elements.
+      PExpr* inherited_pattern_(Design *des, NetScope *scope) const;
+      NetExpr* elaborate_expr_inherited_(Design *des, NetScope *scope,
+					 ivl_type_t type,
+					 bool need_const) const;
       NetExpr* elaborate_expr_packed_(Design *des, NetScope *scope,
+				      ivl_type_t type,
 				      ivl_variable_type_t base_type,
 				      unsigned int width,
 				      const netranges_t &dims,
@@ -298,9 +324,10 @@ class PEAssignPattern : public PExpr {
       PExpr*repeat_ = nullptr;
       std::vector<pattern_item_t>keyed_;
       PExpr*default_ = nullptr;
-	// Set for the default-only pattern made for a struct member, where
-	// the default is applied to the elements of the member.
-      bool recurse_default_ = false;
+	// Set for the pattern made for a struct member that is itself a
+	// struct or an array, and is not listed by its name or type. The keys
+	// that are types and the default apply to the elements of the member.
+      bool inherited_ = false;
 };
 
 class PEConcat : public PExpr {
@@ -497,6 +524,8 @@ class PEIdent : public PExpr {
 
       virtual unsigned test_width(Design*des, NetScope*scope,
 				  width_mode_t&mode) override;
+
+      ivl_type_t find_type(Design*des, NetScope*scope) const override;
 
 	// Test if this identifier is a member of an interface that is
 	// accessed through a virtual interface. If it is, elaborate
@@ -1184,6 +1213,8 @@ class PETernary : public PExpr {
 				     ivl_type_t type,
 				     unsigned flags) const override;
 
+      ivl_type_t find_type(Design*des, NetScope*scope) const override;
+
     private:
       NetExpr* elaborate_condition_(Design*des, NetScope*scope,
 				    unsigned flags) const;
@@ -1251,6 +1282,8 @@ class PECallFunction : public PExpr {
 
       virtual unsigned test_width(Design*des, NetScope*scope,
 				  width_mode_t&mode) override;
+
+      ivl_type_t find_type(Design*des, NetScope*scope) const override;
 
     private:
       pform_scoped_name_t path_;
@@ -1358,6 +1391,8 @@ class PECast : public PExpr {
 
       unsigned int test_width(Design *des, NetScope *scope,
 			      width_mode_t &mode) override;
+
+      ivl_type_t find_type(Design*des, NetScope*scope) const override;
 
     private:
       NetExpr *elaborate_size_cast_(Design *des, NetScope *scope,
