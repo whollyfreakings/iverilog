@@ -1782,6 +1782,9 @@ sv_ustruct_array		vvp_tests/sv_ustruct_array.json
 sv_ustruct_array_index		vvp_tests/sv_ustruct_array_index.json
 sv_ustruct_array_pattern	vvp_tests/sv_ustruct_array_pattern.json
 sv_ustruct_assign_fail		vvp_tests/sv_ustruct_assign_fail.json
+sv_ustruct_class		vvp_tests/sv_ustruct_class.json
+sv_ustruct_class_fail		vvp_tests/sv_ustruct_class_fail.json
+sv_ustruct_class_part		vvp_tests/sv_ustruct_class_part.json
 sv_ustruct_equality		vvp_tests/sv_ustruct_equality.json
 sv_ustruct_equality_fail	vvp_tests/sv_ustruct_equality_fail.json
 sv_ustruct_func			vvp_tests/sv_ustruct_func.json

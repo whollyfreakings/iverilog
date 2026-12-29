@@ -1401,6 +1401,7 @@ the property is not changed. See %ix/vec4.
 * %store/prop/dar/r <pid>
 * %store/prop/dar/str <pid>
 * %store/prop/dar/vec4 <pid>
+* %store/prop/dar/vec4/off <pid>, <off>, <wid>
 * %store/prop/qdar/r <pid>, <max-idx>
 * %store/prop/qdar/str <pid>, <max-idx>
 * %store/prop/qdar/v <pid>, <max-idx>, <wid>
@@ -1412,6 +1413,12 @@ taken from signed index register 3. For a queue, an index at the end of
 the queue appends the value, the index register <max-idx> holds the
 maximum queue size (0 for none), and the queue is created if the
 property has not been written yet. See also %store/dar/r.
+
+The %store/prop/dar/vec4/off only writes a part of the word that is <wid>
+bits wide. The <off> is the index register that contains the offset of the
+part, or 0 for offset 0. Bits that are outside of the word are ignored. If
+flag bit 4 is not 0, or if there is no word with this index, then nothing is
+written.
 
 * %store/real <var-label>
 * %store/reala <var-label>, <index>

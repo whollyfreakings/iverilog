@@ -58,13 +58,18 @@ static void show_prop_type(ivl_type_t ptype)
 	    ptype = ivl_type_element(ptype);
 
       ivl_variable_type_t data_type = ivl_type_base(ptype);
+      const char*init_bits;
 
       switch (data_type) {
 	  case IVL_VT_REAL:
 	  case IVL_VT_STRING:
+	    fprintf(vvp_out, "\"%s\"", prop_type_text(ptype));
+	    break;
 	  case IVL_VT_BOOL:
 	  case IVL_VT_LOGIC:
-	    fprintf(vvp_out, "\"%s\"", prop_type_text(ptype));
+	    init_bits = ivl_type_init_bits(ptype);
+	    fprintf(vvp_out, "\"%s%s%s\"", prop_type_text(ptype),
+		    init_bits ? ":" : "", init_bits ? init_bits : "");
 	    break;
 	  case IVL_VT_EVENT:
 	    fprintf(vvp_out, "\"e\"");

@@ -1,0 +1,19 @@
+ivltests/sv_ustruct_class_fail.v:25: error: The expression 'other' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_class_fail.v:26: error: The expression 'c.s' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_class_fail.v:27: error: The expression 'vec' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_class_fail.v:28: error: The expression ''sd0' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_class_fail.v:29: error: The value of `c.s` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_class_fail.v:30: error: The value of `c.s` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_class_fail.v:31: error: The value of `c.s` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_class_fail.v:31: error: Concatenation/replication may not have zero width in this context.
+ivltests/sv_ustruct_class_fail.v:32: error: Index expressions don't apply to the type of c.s['sd3].
+ivltests/sv_ustruct_class_fail.v:33: error: The property s is not an array, so it can not be indexed.
+ivltests/sv_ustruct_class_fail.v:34: error: There is no member missing in type `struct {a, b}`.
+ivltests/sv_ustruct_class_fail.v:35: error: There is no member missing in type `struct {a, b}`.
+ivltests/sv_ustruct_class_fail.v:36: error: An unpacked struct or array can not be used with an assignment operator.
+ivltests/sv_ustruct_class_fail.v:37: error: The value of `c.s` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_class_fail.v:37: error: Unable to elaborate condition expression.
+ivltests/sv_ustruct_class_fail.v:38: error: The operands of the == operator must have the same type if one of them is an unpacked struct or array.
+ivltests/sv_ustruct_class_fail.v:38: error: Unable to elaborate condition expression.
+ivltests/sv_ustruct_class_fail.v:39: sorry: The unpacked struct `c.s` is not supported as an argument of a system task or function.
+18 error(s) during elaboration.

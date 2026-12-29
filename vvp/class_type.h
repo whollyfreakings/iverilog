@@ -97,6 +97,10 @@ class class_type : public __vpiHandle {
       struct prop_t {
 	    std::string name;
 	    class_property_t*type;
+	      // The initial value of the property (or of each word) is
+	      // empty if it is the default value of the type.
+	    vvp_vector4_t init;
+	    uint64_t array_size = 0;
       };
       std::vector<prop_t> properties_;
       size_t instance_size_;

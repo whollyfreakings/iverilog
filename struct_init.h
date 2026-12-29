@@ -36,6 +36,12 @@ class verinum;
  */
 
 /*
+ * Return true if the initial value of a variable of this type is not the
+ * value that the code generators use.
+ */
+extern bool type_needs_init(ivl_type_t type);
+
+/*
  * Return true if the variable needs a statement that sets its initial value.
  */
 extern bool struct_needs_init(const NetNet*sig);

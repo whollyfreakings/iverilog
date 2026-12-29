@@ -37,19 +37,24 @@ verinum variable_default_value(const NetNet*sig)
 		     sig->vector_width());
 }
 
-bool struct_needs_init(const NetNet*sig)
+bool type_needs_init(ivl_type_t type)
 {
-      if (!unpacked_struct_type(sig->net_type()))
+      if (!unpacked_struct_type(type))
 	    return false;
 
-      const verinum::V normal = sig->data_type() == IVL_VT_BOOL ? verinum::V0
-								: verinum::Vx;
-      const verinum value = variable_default_value(sig);
+      const verinum::V normal = type->base_type() == IVL_VT_BOOL ? verinum::V0
+								 : verinum::Vx;
+      const verinum value = type->default_value();
       for (unsigned idx = 0 ; idx < value.len() ; idx += 1) {
 	    if (value[idx] != normal)
 		  return true;
       }
       return false;
+}
+
+bool struct_needs_init(const NetNet*sig)
+{
+      return type_needs_init(sig->net_type());
 }
 
 bool type_has_member_init(ivl_type_t type)

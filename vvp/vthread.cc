@@ -7301,6 +7301,48 @@ bool of_STORE_PROP_V_OFF(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
+/*
+ * %store/prop/dar/vec4/off <pid>, <off>, <wid>
+ *
+ * Store a vector value into a part of the word of the array property <pid>
+ * of the cobject in the top of the stack. The index is in words[3], and
+ * <off> is the index register with the offset of the part, or 0 for offset
+ * 0. Do NOT pop the object stack.
+ */
+bool of_STORE_PROP_DAR_VEC4_OFF(vthread_t thr, vvp_code_t cp)
+{
+      size_t pid = cp->number;
+      unsigned off_index = cp->bit_idx[0];
+      unsigned wid = cp->bit_idx[1];
+      int64_t adr = thr->words[3].w_int;
+      int64_t off = off_index ? thr->words[off_index].w_int : 0;
+
+      vvp_vector4_t val;
+      pop_prop_val(thr, val, wid);
+
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
+
+      vvp_object_t pobj;
+      cobj->get_object(pid, pobj, 0);
+      vvp_darray*darray = pobj.peek<vvp_darray>();
+
+	// Nothing is written if one of the indices is undefined, or if there
+	// is no such word.
+      if (thr->flags[4] != BIT4_0 || darray == 0 || adr < 0
+	  || (uint64_t)adr >= darray->get_size())
+	    return true;
+
+      vvp_vector4_t word;
+      darray->get_word(adr, word);
+      if (!resize_rval_vec(val, off, word.size()))
+	    return true;
+
+      word.set_vec(off, val);
+      darray->set_word(adr, word);
+      return true;
+}
+
 template <class QTYPE>
 static QTYPE* get_queue_prop(vvp_cobject*cobj, size_t pid, unsigned word_wid)
 {

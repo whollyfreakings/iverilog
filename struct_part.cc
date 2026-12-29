@@ -378,6 +378,8 @@ static bool can_repeat(const NetExpr*expr)
 	    return true;
       if (const NetESignal*sig = dynamic_cast<const NetESignal*>(expr))
 	    return can_repeat(sig->word_index());
+      if (const NetEProperty*prop = dynamic_cast<const NetEProperty*>(expr))
+	    return can_repeat(prop->get_base()) && can_repeat(prop->get_index());
       if (const NetESelect*sel = dynamic_cast<const NetESelect*>(expr))
 	    return can_repeat(sel->sub_expr()) && can_repeat(sel->select());
       if (const NetEBinary*bin = dynamic_cast<const NetEBinary*>(expr))

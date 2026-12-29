@@ -29,6 +29,7 @@
 # include  "netenum.h"
 # include  "netparray.h"
 # include  "netvector.h"
+# include  "struct_init.h"
 # include  <cstdlib>
 # include  <cstdio>
 # include  <cstring>
@@ -3797,6 +3798,19 @@ extern "C" unsigned ivl_type_array_words(ivl_type_t net)
 extern "C" unsigned ivl_type_packed_width(ivl_type_t net)
 {
       return net->packed_width();
+}
+
+extern "C" const char* ivl_type_init_bits(ivl_type_t net)
+{
+      assert(net);
+      if (!type_needs_init(net))
+	    return 0;
+
+      const verinum value = net->default_value();
+      string text;
+      for (unsigned idx = value.len() ; idx > 0 ; idx -= 1)
+	    text += "01xz"[value[idx-1]];
+      return api_strings.add(text.c_str());
 }
 
 extern "C" unsigned ivl_type_packed_dimensions(ivl_type_t net)

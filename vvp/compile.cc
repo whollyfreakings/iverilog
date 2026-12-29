@@ -425,6 +425,7 @@ static const struct opcode_table_s opcode_table[] = {
       { "%store/prop/dar/r",   of_STORE_PROP_DAR_R,   1, {OA_NUMBER, OA_NONE, OA_NONE} },
       { "%store/prop/dar/str", of_STORE_PROP_DAR_STR, 1, {OA_NUMBER, OA_NONE, OA_NONE} },
       { "%store/prop/dar/vec4",of_STORE_PROP_DAR_VEC4,1, {OA_NUMBER, OA_NONE, OA_NONE} },
+      { "%store/prop/dar/vec4/off",of_STORE_PROP_DAR_VEC4_OFF,3,{OA_NUMBER, OA_BIT1, OA_BIT2} },
       { "%store/prop/obj",of_STORE_PROP_OBJ,2, {OA_NUMBER,  OA_BIT1, OA_NONE} },
       { "%store/prop/qb/r",   of_STORE_PROP_QB_R,   2, {OA_NUMBER, OA_BIT1, OA_NONE} },
       { "%store/prop/qb/str", of_STORE_PROP_QB_STR, 2, {OA_NUMBER, OA_BIT1, OA_NONE} },

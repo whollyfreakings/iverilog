@@ -467,10 +467,20 @@ class_type::~class_type()
 	    delete properties_[idx].type;
 }
 
-void class_type::set_property(size_t idx, const string&name, const string&type, uint64_t array_size)
+void class_type::set_property(size_t idx, const string&name, const string&type_text, uint64_t array_size)
 {
       assert(idx < properties_.size());
       properties_[idx].name = name;
+
+	// The bits of an initial value can follow the type of a vector. Only
+	// a value that is not all x (or all 0 for a 2-state type) needs it.
+      const size_t colon = type_text.find(':');
+      const string type = type_text.substr(0, colon);
+      if (colon != string::npos) {
+	    const string init = "C4<" + type_text.substr(colon+1) + ">";
+	    properties_[idx].init = c4string_to_vector4(init.c_str());
+	    properties_[idx].array_size = array_size;
+      }
 
       if (array_size > 0 && type != "o")
 	    properties_[idx].type = new property_fixed_array(type, array_size);
@@ -552,6 +562,21 @@ class_type::inst_t class_type::instance_new() const
 
       for (size_t idx = 0 ; idx < properties_.size() ; idx += 1)
 	    properties_[idx].type->construct(buf);
+
+      for (const prop_t&prop : properties_) {
+	    if (prop.init.size() == 0)
+		  continue;
+	    if (prop.array_size == 0) {
+		  prop.type->set_vec4(buf, prop.init);
+		  continue;
+	    }
+	    vvp_object_t obj;
+	    prop.type->get_object(buf, obj, 0);
+	    vvp_darray*array = obj.peek<vvp_darray>();
+	    assert(array);
+	    for (uint64_t idx = 0 ; idx < prop.array_size ; idx += 1)
+		  array->set_word(idx, prop.init);
+      }
 
       return reinterpret_cast<inst_t> (buf);
 }

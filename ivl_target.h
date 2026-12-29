@@ -2717,6 +2717,12 @@ extern unsigned ivl_switch_lineno(ivl_switch_t net);
  * ivl_type_packed_width
  *    Returns the total width of all packed dimensions.
  *
+ * ivl_type_init_bits
+ *    A variable of an unpacked struct type can have an initial value
+ *    that is a mix of 0, 1, x and z bits. Return these bits, the most
+ *    significant bit first. Return NULL for any type where all of the
+ *    bits are x, or 0 if the ivl_type_base is IVL_VT_BOOL.
+ *
  * ivl_type_signed
  *    Return TRUE if the type represents a signed packed vector or
  *    signed atomic type, and FALSE otherwise.
@@ -2734,6 +2740,7 @@ extern unsigned ivl_type_packed_dimensions(ivl_type_t net);
 extern int ivl_type_packed_lsb(ivl_type_t net, unsigned dim);
 extern int ivl_type_packed_msb(ivl_type_t net, unsigned dim);
 extern unsigned ivl_type_packed_width(ivl_type_t net);
+extern const char* ivl_type_init_bits(ivl_type_t net);
 extern unsigned ivl_type_signed(ivl_type_t net);
 extern const char* ivl_type_name(ivl_type_t net);
 extern unsigned    ivl_type_properties(ivl_type_t net);

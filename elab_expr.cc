@@ -4919,13 +4919,14 @@ NetExpr* PEIdent::elaborate_vif_handle_path_(Design*des, NetScope*scope,
 }
 
 /*
- * Test if the type is a packed struct, or an array of packed structs.
+ * Test if the type is a struct that is stored as a vector, or an array of such
+ * structs.
  */
-static bool is_packed_struct_or_array(ivl_type_t type)
+static bool is_struct_or_array(ivl_type_t type)
 {
       if (const netuarray_t*array = dynamic_cast<const netuarray_t*>(type))
 	    type = array->element_type();
-      return packed_struct_element(type) != nullptr;
+      return packed_struct_element(type) || unpacked_struct_type(type);
 }
 
 NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
@@ -4942,13 +4943,12 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 		 << " look for property " << comp << endl;
       }
 
-	// The members after the property can only be members of a packed
-	// struct.
+	// The members after the property can only be members of a struct.
       bool struct_member = false;
       if (sr.path_tail.size() > 1) {
 	    int idx = class_type->property_idx_from_name(comp.name);
 	    struct_member = idx >= 0
-		  && is_packed_struct_or_array(class_type->get_prop_type(idx));
+		  && is_struct_or_array(class_type->get_prop_type(idx));
       }
 
       if (sr.path_tail.size() > 1 && !struct_member) {
@@ -5139,7 +5139,7 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
       }
 
       if (struct_member) {
-	      // Select a member of a packed struct, such as c.pt.x or
+	      // Select a member of a struct, such as c.pt.x or
 	      // c.pt[i].x. The indices of an unpacked array are done.
 	    pform_name_t member_path = sr.path_tail;
 	    if (const netuarray_t*array = dynamic_cast<const netuarray_t*>(tmp_type)) {
@@ -5147,6 +5147,35 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 			return nullptr;
 		  tmp_type = array->element_type();
 		  member_path.front().index.clear();
+	    }
+
+	    if (const netstruct_t*struct_type = unpacked_struct_type(tmp_type)) {
+		  if (!member_path.front().index.empty()) {
+			cerr << get_fileline() << ": error: The property "
+			     << comp.name << " is not an array, so it can not "
+			     << "be indexed." << endl;
+			des->errors += 1;
+			return nullptr;
+		  }
+		  member_path.pop_front();
+
+		  struct_part_t part;
+		  if (!elaborate_struct_part(des, scope, *this, struct_type,
+					     member_path, false, part)) {
+			delete canon_index;
+			return nullptr;
+		  }
+
+		  NetExpr*prop;
+		  if (static_sig && canon_index)
+			prop = new NetESignal(static_sig, canon_index);
+		  else if (static_sig)
+			prop = new NetESignal(static_sig);
+		  else
+			prop = new NetEProperty(sr.net, pidx, canon_index);
+		  prop->set_line(*this);
+		  return check_unpacked_struct_operand(des, this,
+				select_struct_part(*this, prop, part), flags);
 	    }
 
 	    packed_part_t part;
@@ -5190,7 +5219,7 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 
       NetEProperty *tmp = new NetEProperty(sr.net, pidx, canon_index);
       tmp->set_line(*this);
-      return tmp;
+      return check_unpacked_struct_operand(des, this, tmp, flags);
 }
 
 /*
@@ -9232,10 +9261,18 @@ bool PEIdent::is_unpacked_struct_member(Design*des, NetScope*scope) const
       if (sr.path_tail.empty())
 	    return false;
 
-      if (sr.net)
-	    return unpacked_struct_type(sr.net->net_type());
+      ivl_type_t type = nullptr;
+      if (const netclass_t*class_type = sr.net
+	  ? dynamic_cast<const netclass_t*>(sr.type) : nullptr) {
+	    int pidx = class_type->property_idx_from_name(sr.path_tail.front().name);
+	    if (pidx >= 0 && sr.path_tail.size() > 1)
+		  type = class_type->get_prop_type(pidx);
+      } else if (sr.net) {
+	    type = sr.net->net_type();
+      } else if (sr.par_val) {
+	    type = sr.type;
+      }
 
-      ivl_type_t type = sr.par_val ? sr.type : nullptr;
       while (const netuarray_t*array = dynamic_cast<const netuarray_t*>(type))
 	    type = array->element_type();
       return unpacked_struct_type(type);

@@ -51,6 +51,8 @@ static ivl_type_t draw_lval_expr(ivl_lval_t lval);
 static void store_prop_darray_elem(ivl_lval_t lval, ivl_type_t prop_type,
 				   const char*suffix, unsigned wid,
 				   int idx_reg, unsigned x_flag);
+static void store_prop_darray_part(ivl_lval_t lval, unsigned wid,
+				   int idx_reg, int off_reg);
 
 /*
  * Store the top vector to a dynamic array or queue element. The element
@@ -121,8 +123,13 @@ static void get_vec_from_lval_slice(ivl_lval_t lval, struct vec_slice_info*slice
 		  draw_eval_expr_into_integer(word_ex, slice->word_idx_reg);
 		  fprintf(vvp_out, "    %%flag_mov %u, 4;\n", slice->x_flag);
 		  fprintf(vvp_out, "    %%ix/mov 3, %d;\n", slice->word_idx_reg);
+		  unsigned word_wid = wid;
+		  if (ivl_lval_part_off(lval))
+			word_wid = ivl_type_packed_width(ivl_type_element(prop_type));
 		  fprintf(vvp_out, "    %%load/prop/dar/vec4 %d, %u;\n",
-			  ivl_lval_property_idx(lval), wid);
+			  ivl_lval_property_idx(lval), word_wid);
+		  if (ivl_lval_part_off(lval))
+			get_part_from_lval_slice(lval, slice, wid, word_wid);
 		  return;
 	    }
 	    fprintf(vvp_out, "    %%prop/v %d;\n", ivl_lval_property_idx(lval));
@@ -258,6 +265,16 @@ static void put_vec_to_lval_slice(ivl_lval_t lval, const struct vec_slice_info*s
 {
       ivl_signal_t sig = ivl_lval_sig(lval);
       if (ivl_lval_property_idx(lval) >= 0) {
+	    if (slice->prop_type && ivl_lval_part_off(lval)) {
+		  int off_reg = load_part_idx_from_slice(slice);
+		  if (slice->x_flag != 4)
+			fprintf(vvp_out, "    %%flag_mov 4, %u;\n", slice->x_flag);
+		  store_prop_darray_part(lval, wid, slice->word_idx_reg, off_reg);
+		  if (off_reg) clr_word(off_reg);
+		  clr_word(slice->word_idx_reg);
+		  clr_flag(slice->x_flag);
+		  return;
+	    }
 	    if (slice->prop_type) {
 		  store_prop_darray_elem(lval, slice->prop_type, "vec4", wid,
 					 slice->word_idx_reg, slice->x_flag);
@@ -363,6 +380,21 @@ static ivl_type_t draw_lval_expr(ivl_lval_t lval)
 }
 
 /*
+ * Store the vector on the top of the stack into a part of an element of a
+ * fixed size array property. The object is on the object stack. The registers
+ * have the index and the offset (or 0), and flag 4 is set if one of these is
+ * undefined.
+ */
+static void store_prop_darray_part(ivl_lval_t lval, unsigned wid,
+				   int idx_reg, int off_reg)
+{
+      fprintf(vvp_out, "    %%ix/mov 3, %d;\n", idx_reg);
+      fprintf(vvp_out, "    %%store/prop/dar/vec4/off %d, %d, %u;\n",
+	      ivl_lval_property_idx(lval), off_reg, wid);
+      fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+}
+
+/*
  * If the l-value is an element of an array property (a queue, dynamic or
  * fixed size array) of a class object, store the value on the top of the
  * value stack into it and return true. The object holding the property is
@@ -428,10 +460,25 @@ static void store_vec4_to_lval(ivl_lval_t lval, struct vec_slice_info*slice)
 	    slice = &local_slice;
 	    if (ivl_lval_property_idx(lval) >= 0) {
 		  ivl_type_t sig_type = draw_lval_expr(lval);
+		  ivl_expr_t part_ex = ivl_lval_part_off(lval);
+		  if (part_ex && ivl_lval_idx(lval)) {
+			int idx_reg = allocate_word();
+			int off_reg = allocate_word();
+			unsigned flag = allocate_flag();
+			draw_eval_expr_into_integer(ivl_lval_idx(lval), idx_reg);
+			fprintf(vvp_out, "    %%flag_mov %u, 4;\n", flag);
+			draw_eval_expr_into_integer(part_ex, off_reg);
+			fprintf(vvp_out, "    %%flag_or 4, %u;\n", flag);
+			store_prop_darray_part(lval, ivl_lval_width(lval),
+					       idx_reg, off_reg);
+			clr_flag(flag);
+			clr_word(off_reg);
+			clr_word(idx_reg);
+			return;
+		  }
 		  if (store_prop_darray_word(lval, sig_type, "vec4",
 					   ivl_lval_width(lval)))
 			return;
-		  ivl_expr_t part_ex = ivl_lval_part_off(lval);
 		  if (part_ex) {
 			slice->x_flag = 4;
 			slice->part_idx_reg = allocate_word();

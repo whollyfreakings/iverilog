@@ -1361,6 +1361,42 @@ NetAssign_* PEIdent::elaborate_lval_net_class_member_(Design*des, NetScope*scope
 						       member_path);
 	    }
 
+	      // Select a member of an unpacked struct that is an element of
+	      // an array property.
+	    const netuarray_t*array_type = dynamic_cast<const netuarray_t*>(ptype);
+	    if (!member_path.empty() && array_type
+		&& unpacked_struct_type(array_type->element_type())
+		&& member_cur.index.size() == array_type->static_dimensions().size()) {
+		  lv->set_word(make_property_index(des, scope, this,
+						   member_cur.index, array_type));
+		  struct_part_t part;
+		  if (!elaborate_struct_part(des, scope, *this,
+					     unpacked_struct_type(array_type->element_type()),
+					     member_path, false, part)
+		      || !set_struct_part(des, scope, *this, lv, part))
+			return nullptr;
+		  return lv;
+	    }
+
+	      // This is the same for a member of an unpacked struct.
+	    if (const netstruct_t*struct_type = unpacked_struct_type(ptype)) {
+		  if (!member_cur.index.empty()) {
+			cerr << get_fileline() << ": error: The property "
+			     << method_name << " is not an array, so it can not "
+			     << "be indexed." << endl;
+			des->errors += 1;
+			return nullptr;
+		  }
+		  if (!member_path.empty()) {
+			struct_part_t part;
+			if (!elaborate_struct_part(des, scope, *this, struct_type,
+						   member_path, false, part)
+			    || !set_struct_part(des, scope, *this, lv, part))
+			      return nullptr;
+		  }
+		  return lv;
+	    }
+
 	    NetExpr *canon_index = nullptr;
 	    if (dynamic_cast<const netdarray_t*> (ptype)) {
 		    // Queue or dynamic array property: optional element index.
