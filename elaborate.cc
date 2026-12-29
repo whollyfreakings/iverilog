@@ -4606,6 +4606,10 @@ NetProc* PCallTask::elaborate_sys(Design*des, NetScope*scope) const
 
       perm_string name = peek_tail_name(path_);
 
+	// This task takes the variable itself, so it can have any type.
+      const unsigned flags = name == "$dumpvars" ? PExpr::UNPACKED_STRUCT
+						 : PExpr::NO_FLAGS;
+
       for (unsigned idx = 0 ;  idx < parm_count ;  idx += 1) {
 	    auto &parm = parms_[idx];
 
@@ -4619,7 +4623,7 @@ NetProc* PCallTask::elaborate_sys(Design*des, NetScope*scope) const
 	    }
 
 	    eparms[idx] = elab_sys_task_arg(des, scope, name, idx,
-					    parm.parm);
+					    parm.parm, false, flags);
       }
 
 	// Special case: Specify blocks and interconnects are turned off,

@@ -3795,6 +3795,23 @@ NetExpr*PECallFunction::cast_to_width_(NetExpr*expr, unsigned wid) const
 }
 
 /*
+ * Return true if this is one of the functions that return the dimensions of
+ * an array (IEEE1800-2017 20.7).
+ */
+static bool is_array_query_function(const char*name)
+{
+      static const char*const names[] = {
+	    "$dimensions", "$high", "$increment", "$left", "$low", "$right",
+	    "$size", "$unpacked_dimensions"
+      };
+      for (const char*cur : names) {
+	    if (strcmp(name, cur) == 0)
+		  return true;
+      }
+      return false;
+}
+
+/*
  * Given a call to a system function, generate the proper expression
  * nodes to represent the call in the netlist. Since we don't support
  * size_tf functions, make assumptions about widths based on some
@@ -3994,24 +4011,22 @@ NetExpr* PECallFunction::elaborate_sfunc_(Design*des, NetScope*scope,
 	   expression if one is created. */
 
 	/* These functions can work in a constant context with a signal expression. */
-      if ((nparms == 1) && (dynamic_cast<PEIdent*>(parms_[0].parm))) {
-	    if (strcmp(name, "$dimensions") == 0) need_const = false;
-	    else if (strcmp(name, "$high") == 0) need_const = false;
-	    else if (strcmp(name, "$increment") == 0) need_const = false;
-	    else if (strcmp(name, "$left") == 0) need_const = false;
-	    else if (strcmp(name, "$low") == 0) need_const = false;
-	    else if (strcmp(name, "$right") == 0) need_const = false;
-	    else if (strcmp(name, "$size") == 0) need_const = false;
-	    else if (strcmp(name, "$unpacked_dimensions") == 0) need_const = false;
-      }
+      const bool array_query = is_array_query_function(name);
+      if ((nparms == 1) && (dynamic_cast<PEIdent*>(parms_[0].parm))
+	  && array_query)
+	    need_const = false;
 
       unsigned parm_errors = 0;
       unsigned missing_parms = 0;
       for (unsigned idx = 0 ;  idx < nparms ;  idx += 1) {
 	    PExpr *expr = parms_[idx].parm;
 	    if (expr) {
+		    // The array query functions only use the type.
+		  unsigned extra_flags = array_query && idx == 0
+			? UNPACKED_STRUCT : NO_FLAGS;
 		  NetExpr*tmp = elab_sys_task_arg(des, scope, name, idx,
-                                                  expr, need_const);
+                                                  expr, need_const,
+						  extra_flags);
                   if (tmp) {
                         fun->parm(idx, tmp);
                   } else {

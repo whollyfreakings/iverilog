@@ -1,0 +1,11 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_ustruct_dump.v",
+    "gold"          : "sv_ustruct_dump",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "The target does not support strings",
+        "type"      : "CE",
+        "gold"      : ""
+    }
+}

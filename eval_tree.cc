@@ -2099,6 +2099,8 @@ static long type_packed_dimensions(ivl_type_t type)
 	    return type_packed_dimensions(darray->element_type());
       if (const netuarray_t*uarray = dynamic_cast<const netuarray_t*>(type))
 	    return type_packed_dimensions(uarray->element_type());
+	// An unpacked struct has no dimensions, although it is a vector.
+      if (unpacked_struct_type(type)) return 0;
       return type->slice_dimensions().size();
 }
 
@@ -2125,7 +2127,8 @@ static netranges_t type_ranges(ivl_type_t type)
 	    } else if (const netuarray_t*uarray = dynamic_cast<const netuarray_t*>(cur)) {
 		  cur = uarray->element_type();
 	    } else {
-		  packed = cur->slice_dimensions();
+		  if (!unpacked_struct_type(cur))
+			packed = cur->slice_dimensions();
 		  break;
 	    }
       }
