@@ -7575,8 +7575,11 @@ NetProc* PForeach::elaborate(Design*des, NetScope*scope) const
 	    element_type = unpacked->element_type();
       }
 
-      netranges_t packed_dims = element_type->slice_dimensions();
-      dims.insert(dims.end(), packed_dims.begin(), packed_dims.end());
+	// An unpacked struct has no dimensions, although it is a vector.
+      if (!unpacked_struct_type(element_type)) {
+	    netranges_t packed_dims = element_type->slice_dimensions();
+	    dims.insert(dims.end(), packed_dims.begin(), packed_dims.end());
+      }
 
       const bool dynamic_array = dynamic_cast<const netdarray_t*>(array_type)
 	    || (dims.empty() && array_type->base_type() == IVL_VT_STRING);

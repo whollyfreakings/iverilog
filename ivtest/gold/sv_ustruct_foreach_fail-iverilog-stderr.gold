@@ -1,0 +1,5 @@
+ivltests/sv_ustruct_foreach_fail.v:19: error: Number of foreach loop variables(1) must not exceed number of array dimensions (0).
+ivltests/sv_ustruct_foreach_fail.v:20: error: Number of foreach loop variables(2) must not exceed number of array dimensions (1).
+ivltests/sv_ustruct_foreach_fail.v:21: error: Number of foreach loop variables(1) must not exceed number of array dimensions (0).
+ivltests/sv_ustruct_foreach_fail.v:22: error: Number of foreach loop variables(3) must not exceed number of array dimensions (2).
+4 error(s) during elaboration.

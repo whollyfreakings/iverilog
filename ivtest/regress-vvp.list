@@ -1787,6 +1787,8 @@ sv_ustruct_class_fail		vvp_tests/sv_ustruct_class_fail.json
 sv_ustruct_class_part		vvp_tests/sv_ustruct_class_part.json
 sv_ustruct_equality		vvp_tests/sv_ustruct_equality.json
 sv_ustruct_equality_fail	vvp_tests/sv_ustruct_equality_fail.json
+sv_ustruct_foreach		vvp_tests/sv_ustruct_foreach.json
+sv_ustruct_foreach_fail		vvp_tests/sv_ustruct_foreach_fail.json
 sv_ustruct_func			vvp_tests/sv_ustruct_func.json
 sv_ustruct_func_index		vvp_tests/sv_ustruct_func_index.json
 sv_ustruct_func_init		vvp_tests/sv_ustruct_func_init.json

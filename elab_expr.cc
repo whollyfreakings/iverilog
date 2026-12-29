@@ -9284,7 +9284,8 @@ unique_ptr<NetExpr> PEIdent::elaborate_variable(Design*des, NetScope*scope)
       test_width(des, scope, mode);
 
       return unique_ptr<NetExpr>(
-	    elaborate_expr_(des, scope, expr_width_, WHOLE_VARIABLE));
+	    elaborate_expr_(des, scope, expr_width_,
+			    WHOLE_VARIABLE | UNPACKED_STRUCT));
 }
 
 
