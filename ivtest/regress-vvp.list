@@ -1778,6 +1778,7 @@ sv_unit_port_instance_name	vvp_tests/sv_unit_port_instance_name.json
 sv_unit_separate_scopes		vvp_tests/sv_unit_separate_scopes.json
 sv_unit_symbol_kinds_instance_name	vvp_tests/sv_unit_symbol_kinds_instance_name.json
 sv_ustruct_2state		vvp_tests/sv_ustruct_2state.json
+sv_ustruct_always_comb		vvp_tests/sv_ustruct_always_comb.json
 sv_ustruct_array		vvp_tests/sv_ustruct_array.json
 sv_ustruct_array_index		vvp_tests/sv_ustruct_array_index.json
 sv_ustruct_array_pattern	vvp_tests/sv_ustruct_array_pattern.json

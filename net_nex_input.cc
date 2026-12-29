@@ -138,6 +138,16 @@ NexusSet* NetEScope::nex_input(bool, bool, bool) const
       return new NexusSet;
 }
 
+/*
+ * Test if this is a select, or a select that is cast to another type.
+ */
+static bool is_select(const NetExpr*expr)
+{
+      while (const NetECast*cast = dynamic_cast<const NetECast*>(expr))
+	    expr = cast->expr();
+      return dynamic_cast<const NetESelect*>(expr);
+}
+
 NexusSet* NetESelect::nex_input(bool rem_out, bool always_sens, bool nested_func) const
 {
       NexusSet*result = base_? base_->nex_input(rem_out, always_sens, nested_func) : new NexusSet();
@@ -162,7 +172,9 @@ NexusSet* NetESelect::nex_input(bool rem_out, bool always_sens, bool nested_func
 			        "in always_* processes are not fully supported "
 			        "(the process will be sensitive to all bits in '"
                              << *sig << "')." << endl;
-		  } else {
+		  } else if (!is_select(expr_.get())) {
+			  // The sensitivity of a select from another select,
+			  // such as s.a[i].b, is that of the other select.
 			cerr << get_fileline() << ": Sorry, cannot determine the sensitivity "
 			     << "for the select of " << *expr_ << ", using all bits." << endl;
 		  }

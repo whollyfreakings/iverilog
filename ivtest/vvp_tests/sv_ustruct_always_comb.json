@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_ustruct_always_comb.v",
+    "gold"          : "sv_ustruct_always_comb",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "iverilog-args" : [ "-pallowsigned=1" ]
+    }
+}
