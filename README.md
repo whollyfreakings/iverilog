@@ -413,6 +413,11 @@ reports, preventing warnings from transient combinational values.
 The vlog95 target rejects qualified if statements because it cannot
 preserve these violation checks.
 
+Unpacked structs are supported if all members are integral, unpacked arrays
+of integral types with a fixed size, or other such structs. The simulator
+keeps the members of a struct variable next to each other in one vector, so a
+`$dumpvars` file shows a struct variable as one vector.
+
 ## Unsupported Constructs
 
 Queue and dynamic-array operands in unpacked array concatenations require
@@ -439,6 +444,10 @@ constructs.
   - Net delays, of the form `wire #N foo;` do not work. Delays in
     every other context do work properly, including the V2001 form
     `wire #5 foo = bar;`
+
+  - Unpacked structs with members of other types (real, string, class,
+    event, queue, dynamic or associative array) and unpacked unions are not
+    supported.
 
 The list of unsupported SystemVerilog constructs is too large to
 enumerate here.
