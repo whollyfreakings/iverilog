@@ -9765,10 +9765,13 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 
 	// A member select of a parameter, such as P.c, is a constant. A
 	// parameter of an interface that is connected to a port, such as
-	// port.P, is also a constant.
+	// port.P, is also a constant. A member select of a struct variable
+	// is not a hierarchical reference.
       bool is_param = sr.par_val &&
 	    (sr.path_head.size() == 1 || sr.is_interface_port_member());
-      if (path_.size() > 1 && !is_param) {
+      bool is_struct_member = sr.net && sr.path_head.size() == 1
+	    && dynamic_cast<const netstruct_t*>(sr.net->net_type());
+      if (path_.size() > 1 && !is_param && !is_struct_member) {
             if (NEED_CONST & flags) {
                   cerr << get_fileline() << ": error: A hierarchical reference"
                           " (`" << path_ << "') is not allowed in a constant"

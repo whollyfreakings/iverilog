@@ -1290,6 +1290,7 @@ sv_const_fail6			vvp_tests/sv_const_fail6.json
 sv_const_fail7			vvp_tests/sv_const_fail7.json
 sv_const_fail8			vvp_tests/sv_const_fail8.json
 sv_const_fail9			vvp_tests/sv_const_fail9.json
+sv_const_func_struct		vvp_tests/sv_const_func_struct.json
 sv_const_string_atox		vvp_tests/sv_const_string_atox.json
 sv_const_string_atox_err	vvp_tests/sv_const_string_atox_err.json
 sv_const_string_getc		vvp_tests/sv_const_string_getc.json
