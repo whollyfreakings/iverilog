@@ -1,0 +1,19 @@
+ivltests/sv_ustruct_assign_fail.v:26: error: The expression 'b' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_assign_fail.v:26: error: Unable to elaborate r-value: b
+ivltests/sv_ustruct_assign_fail.v:27: error: The expression 'vec' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_assign_fail.v:27: error: Unable to elaborate r-value: vec
+ivltests/sv_ustruct_assign_fail.v:30: error: The expression 'b' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_assign_fail.v:31: error: The expression 'vec' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_assign_fail.v:32: error: The expression ''sd0' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_assign_fail.v:33: error: The expression '12'd291' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_assign_fail.v:34: error: The expression '"x"' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_assign_fail.v:35: error: The expression 'b' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_assign_fail.v:36: error: The expression 'b' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_assign_fail.v:37: error: The expression 'b' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_assign_fail.v:38: error: The expression 'other_t'{8'd1, 4'd2}' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_assign_fail.v:39: error: The expression 'b' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_assign_fail.v:40: error: The expression 'copy(a)' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_assign_fail.v:41: error: The expression 'b' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_assign_fail.v:42: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_assign_fail.v:43: error: The value of `copy(a)` is an unpacked struct, which can not be used here.
+18 error(s) during elaboration.

@@ -297,6 +297,26 @@ ivl_type_t struct_type_t::elaborate_type_raw(Design*des, NetScope*scope) const
 		  memb.name = namep->name.first;
 		  memb.net_type = elaborate_array_type(des, scope, *this,
 						       mem_vec, namep->index);
+
+		    // An unpacked struct is stored as one vector, so each
+		    // member needs to be a part of that vector.
+		  if (!is_packed && !memb.net_type->vector_storage()) {
+			cerr << namep->get_fileline() << ": sorry: Member `"
+			     << memb.name << "` of type `" << *memb.net_type
+			     << "` is not supported in an unpacked struct."
+			     << endl;
+			des->errors++;
+			  // Recover
+			memb.net_type = new netvector_t(IVL_VT_LOGIC);
+			memb.invalid = true;
+		  }
+		  if (!is_packed && namep->expr) {
+			cerr << namep->expr->get_fileline() << ": sorry: The "
+			     << "default value of member `" << memb.name
+			     << "` of an unpacked struct is not supported."
+			     << endl;
+			des->errors++;
+		  }
 		  res->append_member(des, memb);
 	    }
       }

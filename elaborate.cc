@@ -54,6 +54,7 @@
 # include  "netscalar.h"
 # include  "netclass.h"
 # include  "netmisc.h"
+# include  "struct_part.h"
 # include  "PModport.h"
 # include  "util.h"
 # include  "parse_api.h"
@@ -2057,6 +2058,21 @@ void PGModule::elaborate_mod_(Design*des, const Module*rmod, NetScope*scope) con
 		  coerce_port_direction(des, scope, port, pins[idx]);
 	    }
 
+	      // A port of an unpacked struct type is connected as a whole.
+	    ivl_type_t struct_type = nullptr;
+	    for (const auto*port : prts) {
+		  if (port && unpacked_struct_type(port->net_type()))
+			struct_type = port->net_type();
+	    }
+	    if (struct_type && mport.size() != 1) {
+		  cerr << get_fileline() << ": error: Port " << (idx+1)
+		       << " (" << port_name << ") of module "
+		       << rmod->mod_name() << " is a concatenation with an "
+		       << "unpacked struct." << endl;
+		  des->errors += 1;
+		  continue;
+	    }
+
 	      // Elaborate the expression that connects to the
 	      // module[s] port. sig is the thing outside the module
 	      // that connects to the port.
@@ -2120,8 +2136,13 @@ void PGModule::elaborate_mod_(Design*des, const Module*rmod, NetScope*scope) con
 			}
 			elab_scope = elab_scope_inst[0];
 		  }
-		  NetExpr*tmp_expr = elab_and_eval(des, elab_scope, pins[idx], context_width, using_default,
-						   false, IVL_VT_NO_TYPE, false, true, widen_context_only);
+		  NetExpr*tmp_expr;
+		  if (struct_type)
+			tmp_expr = elab_and_eval(des, elab_scope, pins[idx],
+						 struct_type, using_default);
+		  else
+			tmp_expr = elab_and_eval(des, elab_scope, pins[idx], context_width, using_default,
+						 false, IVL_VT_NO_TYPE, false, true, widen_context_only);
 		  if (tmp_expr == 0) {
 			cerr << pins[idx]->get_fileline()
 			     << ": error: Failed to elaborate input port '"
@@ -2403,6 +2424,16 @@ void PGModule::elaborate_mod_(Design*des, const Module*rmod, NetScope*scope) con
 	    }
 
 	    ivl_assert(*this, sig);
+
+	    if (ptype != NetNet::PINPUT
+		&& unpacked_struct_mismatch(sig->net_type(), struct_type)) {
+		  cerr << pins[idx]->get_fileline() << ": error: The type of "
+		       << *pins[idx] << " is not the type of port " << (idx+1)
+		       << " (" << port_name << ") of module "
+		       << rmod->mod_name() << "." << endl;
+		  des->errors += 1;
+		  continue;
+	    }
 
 #ifndef NDEBUG
 	    if ((! prts.empty())
@@ -3248,6 +3279,14 @@ NetProc* PAssign::elaborate_compressed_(Design*des, NetScope*scope) const
       NetAssign_*lv = elaborate_lval(des, scope);
       if (!lv) return nullptr;
 
+      if (unpacked_struct_type(lv->net_type())) {
+	    cerr << get_fileline() << ": error: An unpacked struct can not be "
+		 << "used with an assignment operator." << endl;
+	    des->errors += 1;
+	    delete lv;
+	    return nullptr;
+      }
+
       const auto lval_info = get_lval_info(lv);
 
 	// Unsigned arithmetic right shifts use the logical shift opcode.
@@ -3315,6 +3354,12 @@ static void delete_lval_list_(NetAssign_*lval)
 }
 
 NetProc* PAssign::elaborate(Design*des, NetScope*scope) const
+{
+      statement_temps_t temps(scope, rval());
+      return temps.wrap(elaborate_statement_(des, scope));
+}
+
+NetProc* PAssign::elaborate_statement_(Design*des, NetScope*scope) const
 {
       ivl_assert(*this, scope);
 
@@ -3395,6 +3440,10 @@ NetProc* PAssign::elaborate(Design*des, NetScope*scope) const
 
 	    ivl_assert(*this, use_lv_type);
 	    rv = elaborate_rval_(des, scope, use_lv_type);
+
+      } else if (!lval()) {
+	      // The value is not used, so its type does not matter.
+	    rv = elab_unpacked_struct(des, scope, rval(), nullptr, false);
 
       } else {
 	      /* Elaborate the r-value expression, then try to evaluate it. */
@@ -3556,6 +3605,12 @@ static bool has_darray_element_(const NetAssign_*lval)
  *    <lval> <= #<delay> <rval> ;
  */
 NetProc* PAssignNB::elaborate(Design*des, NetScope*scope) const
+{
+      statement_temps_t temps(scope, rval());
+      return temps.wrap(elaborate_statement_(des, scope));
+}
+
+NetProc* PAssignNB::elaborate_statement_(Design*des, NetScope*scope) const
 {
       ivl_assert(*this, scope);
 
@@ -5815,6 +5870,16 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 
 	    if (lv == 0)
 		  continue;
+
+	    if (unpacked_struct_mismatch(lv->net_type(), port->net_type())) {
+		  cerr << args[parms_idx]->get_fileline() << ": error: "
+		       << "The type of " << *args[parms_idx]
+		       << " is not the type of argument " << (idx+1)
+		       << " of task '" << task->basename() << "'." << endl;
+		  des->errors += 1;
+		  delete lv;
+		  continue;
+	    }
 
 	    NetExpr*rv = new NetESignal(port);
 

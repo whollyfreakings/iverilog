@@ -1,0 +1,25 @@
+ivltests/sv_ustruct_port_fail.v:43: error: The expression 'b' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_port_fail.v:43: error: Failed to elaborate input port 'd' expression (b) in instance test.u1 of module: in_struct.
+ivltests/sv_ustruct_port_fail.v:44: error: The expression 'vec' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_port_fail.v:44: error: Failed to elaborate input port 'd' expression (vec) in instance test.u2 of module: in_struct.
+ivltests/sv_ustruct_port_fail.v:45: error: The expression '12'd291' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_port_fail.v:45: error: Failed to elaborate input port 'd' expression (12'd291) in instance test.u3 of module: in_struct.
+ivltests/sv_ustruct_port_fail.v:46: error: Element types are not compatible in array assignment.
+ivltests/sv_ustruct_port_fail.v:46:      : Port 1 (d) of in_array is connected to others
+ivltests/sv_ustruct_port_fail.v:47: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_port_fail.v:47: error: Failed to elaborate input port 'd' expression (a) in instance test.u5 of module: in_vector.
+ivltests/sv_ustruct_port_fail.v:48: error: The type of w3 is not the type of port 1 (q) of module out_struct.
+ivltests/sv_ustruct_port_fail.v:49: error: The type of w5 is not the type of port 1 (q) of module out_struct.
+ivltests/sv_ustruct_port_fail.v:50: error: The type of w1 is not the type of port 1 (q) of module out_vector.
+ivltests/sv_ustruct_port_fail.v:51: error: The type of w4 is not the type of port 1 (w) of module inout_struct.
+ivltests/sv_ustruct_port_fail.v:52: error: The type of w6 is not the type of port 1 (w) of module inout_struct.
+ivltests/sv_ustruct_port_fail.v:72: error: The expression 'b' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_port_fail.v:73: error: The expression 'vec' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_port_fail.v:74: error: The type of b is not the type of argument 2 of task 'put'.
+ivltests/sv_ustruct_port_fail.v:75: error: The type of vec is not the type of argument 2 of task 'put'.
+ivltests/sv_ustruct_port_fail.v:76: error: The type of a is not the type of argument 1 of task 'put_vector'.
+ivltests/sv_ustruct_port_fail.v:77: error: The actual argument b does not have the same type as the ref argument `val`.
+ivltests/sv_ustruct_port_fail.v:78: error: The actual argument vec does not have the same type as the ref argument `val`.
+ivltests/sv_ustruct_port_fail.v:79: error: The actual argument b does not have the same type as the output argument `val`.
+ivltests/sv_ustruct_port_fail.v:80: error: The actual argument vec does not have the same type as the output argument `val`.
+23 error(s) during elaboration.

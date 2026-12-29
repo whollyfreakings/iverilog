@@ -1,0 +1,33 @@
+ivltests/sv_ustruct_operand_fail.v:16: error: Can not select part of the unpacked struct `w`.
+ivltests/sv_ustruct_operand_fail.v:19: error: Can not select part of the unpacked struct `a`.
+ivltests/sv_ustruct_operand_fail.v:20: error: Can not select part of the unpacked struct `a`.
+ivltests/sv_ustruct_operand_fail.v:21: error: Can not select part of the unpacked struct `a`.
+ivltests/sv_ustruct_operand_fail.v:22: error: Can not select part of the unpacked struct `words`.
+ivltests/sv_ustruct_operand_fail.v:23: error: Can not select part of the unpacked struct `a`.
+ivltests/sv_ustruct_operand_fail.v:24: error: Can not select part of the unpacked struct `a`.
+ivltests/sv_ustruct_operand_fail.v:25: error: Can not select part of the unpacked struct `words`.
+ivltests/sv_ustruct_operand_fail.v:26: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:27: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:27: error: Concatenation/replication may not have zero width in this context.
+ivltests/sv_ustruct_operand_fail.v:28: error: concatenation operand must be packed: a
+ivltests/sv_ustruct_operand_fail.v:29: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:30: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:31: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:32: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:33: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:33: error: The value of `b` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:34: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:34: error: The value of `b` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:35: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:36: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:37: error: An unpacked struct can not be used with an assignment operator.
+ivltests/sv_ustruct_operand_fail.v:38: error: An unpacked struct can not be used with an assignment operator.
+ivltests/sv_ustruct_operand_fail.v:39: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:39: error: Unable to elaborate condition expression.
+ivltests/sv_ustruct_operand_fail.v:40: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:40: error: Unable to elaborate this case expression.
+ivltests/sv_ustruct_operand_fail.v:41: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:42: sorry: The unpacked struct `a` is not supported as an argument of a system task or function.
+ivltests/sv_ustruct_operand_fail.v:43: error: The value of `a` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_operand_fail.v:43: error: Failed to evaluate event expression 'a'.
+31 error(s) during elaboration.

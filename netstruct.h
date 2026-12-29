@@ -32,6 +32,9 @@ class netstruct_t : public LineInfo, public ivl_type_s {
       struct member_t {
 	    perm_string name;
 	    ivl_type_t net_type;
+	      // An error was reported for the type of this member, and the
+	      // net_type is only a placeholder.
+	    bool invalid = false;
 	    inline ivl_variable_type_t data_type() const
 	    { return net_type->base_type(); };
 	    bool get_signed() const
@@ -56,6 +59,9 @@ class netstruct_t : public LineInfo, public ivl_type_s {
       void set_signed(bool flag) { signed_ = flag; }
       bool get_signed(void) const override { return signed_; }
 
+	// Print the keyword and the names of the members.
+      std::ostream& debug_dump(std::ostream&) const override;
+
 	// Append a new member to the struct/union. This must be done
 	// after the union_flag and packed settings are set. This
 	// function does error checking, and the "des" argument is
@@ -68,13 +74,16 @@ class netstruct_t : public LineInfo, public ivl_type_s {
       const struct member_t* packed_member(perm_string name, unsigned long&off) const;
       const std::vector<member_t>& members() const { return members_; }
 
-	// Return the width (in bits) of the packed record, or -1 if
-	// the record is not packed.
+	// Return true if a value of the struct is stored as one vector.
+      bool vector_storage() const override;
+
+	// Return the width (in bits) of the vector that stores the
+	// record, or -1 if it is not stored as a vector.
       long packed_width() const override;
       netranges_t slice_dimensions() const override;
 
-	// Return the base type of the packed record, or
-	// IVL_VT_NO_TYPE if the record is not packed.
+	// Return the base type of the vector that stores the record, or
+	// IVL_VT_NO_TYPE if it is not stored as a vector.
       ivl_variable_type_t base_type() const override;
 
     private:

@@ -2198,8 +2198,8 @@ packed_array_data_type /* IEEE1800-2005: A.2.2.1 */
   : enum_data_type dimensions_opt
       { $$ = pform_make_parray_type(@2, $1, $2); }
   | struct_data_type dimensions_opt
-      { if (!$1->packed_flag && !($1->union_flag && $1->soft_flag)) {
-	      yyerror(@1, "sorry: Unpacked structs not supported.");
+      { if ($1->union_flag && !$1->packed_flag && !$1->soft_flag) {
+	      yyerror(@1, "sorry: Unpacked unions not supported.");
 	}
 	$$ = pform_make_parray_type(@2, $1, $2);
       }

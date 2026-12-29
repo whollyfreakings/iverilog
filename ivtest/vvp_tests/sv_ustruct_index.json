@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_ustruct_index.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "A select of a constant is not supported",
+        "type"      : "CE"
+    }
+}

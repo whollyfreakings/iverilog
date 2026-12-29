@@ -27,6 +27,7 @@
 # include  <cassert>
 
 class netrange_t;
+class netstruct_t;
 class LineInfo;
 
 typedef std::vector<netrange_t> netranges_t;
@@ -41,6 +42,12 @@ class ivl_type_s {
       virtual bool packed(void) const;
       virtual long packed_width(void) const;
       virtual netranges_t slice_dimensions() const;
+
+	// Return true if a value of this type is stored as a single vector
+	// of packed_width() bits. This is true for packed types, but also
+	// for an unpacked struct if its members allow it. Use packed() for
+	// the rules of the language, and this method for the storage.
+      virtual bool vector_storage(void) const;
 
 	// Some types have a base variable type. This is the bit type
 	// for packed data types, or IVL_VT_DARRAY or IVL_VT_CLASS for
@@ -175,5 +182,11 @@ extern bool prefix_to_slice(const netranges_t&dims,
 
 extern bool packed_types_equivalent(ivl_type_t a, ivl_type_t b);
 extern bool packed_type_compatible(ivl_type_t type);
+
+/*
+ * Return the type as an unpacked struct that is stored as a vector, or nil if
+ * it is any other type.
+ */
+extern const netstruct_t* unpacked_struct_type(ivl_type_t type);
 
 #endif /* IVL_nettypes_H */

@@ -42,6 +42,7 @@
 # include  "netqueue.h"
 # include  "netstruct.h"
 # include  "netscalar.h"
+# include  "struct_part.h"
 # include  "util.h"
 # include  "ivl_assert.h"
 # include  "map_named_args.h"
@@ -671,6 +672,10 @@ NetExpr* elaborate_rval_expr(Design*des, NetScope*scope, ivl_type_t lv_net_type,
       if (dynamic_cast<const netuarray_t *>(lv_net_type))
 	    typed_elab = true;
 
+	// The same is true for an unpacked struct.
+      if (unpacked_struct_type(lv_net_type))
+	    typed_elab = true;
+
 	// Special case, PEAssignPattern is context dependend on the type and
 	// always uses the typed elaboration
       if (dynamic_cast<PEAssignPattern*>(expr))
@@ -711,7 +716,8 @@ NetExpr* elaborate_rval_expr(Design*des, NetScope*scope, ivl_type_t lv_net_type,
 NetExpr* elaborate_ref_argument(Design*des, NetScope*scope,
 				const NetNet*formal, PExpr*expr)
 {
-      NetExpr*res = elab_sys_task_arg(des, scope, formal->name(), 0, expr);
+      NetExpr*res = elab_sys_task_arg(des, scope, formal->name(), 0, expr,
+				      false, PExpr::UNPACKED_STRUCT);
       if (res == 0)
 	    return 0;
 
@@ -817,7 +823,8 @@ NetExpr* elaborate_output_argument(Design*des, NetScope*scope,
 	    return 0;
       }
 
-      NetExpr*res = elab_sys_task_arg(des, scope, formal->name(), 0, expr);
+      NetExpr*res = elab_sys_task_arg(des, scope, formal->name(), 0, expr,
+				      false, PExpr::UNPACKED_STRUCT);
       if (res == 0)
 	    return 0;
 
@@ -891,6 +898,14 @@ NetExpr* elaborate_output_argument(Design*des, NetScope*scope,
 						 : res->expr_type();
       bool fvec = ftype == IVL_VT_BOOL || ftype == IVL_VT_LOGIC;
       bool avec = atype == IVL_VT_BOOL || atype == IVL_VT_LOGIC;
+      if (unpacked_struct_mismatch(formal->net_type(), res->net_type())) {
+	    cerr << expr->get_fileline() << ": error: The actual argument "
+		 << *expr << " does not have the same type as the " << dir
+		 << " argument `" << formal->name() << "`." << endl;
+	    des->errors += 1;
+	    delete res;
+	    return 0;
+      }
       if (fvec != avec || (!fvec && ftype != atype) ||
 	  ((ftype == IVL_VT_CLASS || ftype == IVL_VT_DARRAY ||
 	    ftype == IVL_VT_QUEUE) &&
@@ -1002,7 +1017,7 @@ unsigned PEAssignPattern::test_width(Design *des, NetScope *scope,
 	    auto type = elaborate_pattern_type_(des, scope);
 	    if (!type)
 		  return 0;
-	    if (type->packed() && type->packed_width() > 0) {
+	    if (type->vector_storage() && type->packed_width() > 0) {
 		  expr_type_  = type->base_type();
 		  expr_width_ = type->packed_width();
 		  min_width_  = expr_width_;
@@ -1534,11 +1549,33 @@ NetExpr* PEAssignPattern::elaborate_expr_struct_(Design *des, NetScope *scope,
 	    des->errors++;
       }
 
-      NetEConcat *neconcat = new NetEConcat(parms.size(), 1, struct_type->base_type());
+	// The value of an unpacked struct is only usable with its type.
+      const bool is_packed = struct_type->packed();
+      if (!is_packed && members.size() != parms.size())
+	    return nullptr;
+
+      NetEConcat *neconcat = is_packed
+	    ? new NetEConcat(parms.size(), 1, struct_type->base_type())
+	    : new NetEConcat(parms.size(), struct_type);
+      neconcat->set_line(*this);
       for (size_t idx = 0; idx < std::min(parms.size(), members.size()); idx++) {
-	    auto expr = elaborate_rval_expr(des, scope,
-					    members[idx].net_type,
+	    ivl_type_t member_type = members[idx].net_type;
+	    if (members[idx].invalid) {
+		  des->errors += 1;
+		  delete neconcat;
+		  return nullptr;
+	    }
+	    auto expr = elaborate_rval_expr(des, scope, member_type,
 					    parms[idx], need_const);
+	    if (!expr && !is_packed) {
+		  delete neconcat;
+		  return nullptr;
+	    }
+	      // Each member of an unpacked struct is assigned on its own.
+	    if (!is_packed
+		&& expr->expr_width() != (unsigned long)member_type->packed_width())
+		  expr = cast_to_width(expr, member_type->packed_width(),
+				       expr->has_sign(), *parms[idx]);
 	    if (expr)
 		  neconcat->set(idx, expr);
       }
@@ -1553,7 +1590,7 @@ NetExpr* PEAssignPattern::elaborate_expr(Design*des, NetScope*scope,
 	    auto type = elaborate_pattern_type_(des, scope);
 	    if (!type)
 		  return nullptr;
-	    if (!type->packed()) {
+	    if (!type->vector_storage()) {
 		  cerr << get_fileline() << ": sorry: A typed assignment pattern"
 		       << " of an unpacked type is not supported in an"
 		       << " expression." << endl;
@@ -1567,6 +1604,8 @@ NetExpr* PEAssignPattern::elaborate_expr(Design*des, NetScope*scope,
 		  delete res;
 		  return nullptr;
 	    }
+	    if (unpacked_struct_type(type))
+		  return check_unpacked_struct_operand(des, this, res, flags);
 	    if (res && res->expr_width() < expr_wid)
 		  res = pad_to_width(res, expr_wid, type->get_signed(), *this);
 	    return res;
@@ -1684,7 +1723,7 @@ unsigned PEBinary::test_width(Design*des, NetScope*scope, width_mode_t&mode)
 NetExpr* PEBinary::elaborate_expr(Design*des, NetScope*scope,
 				  unsigned expr_wid, unsigned flags) const
 {
-      flags &= ~SYS_TASK_ARG; // don't propagate the SYS_TASK_ARG flag
+      flags &= ~(SYS_TASK_ARG | UNPACKED_STRUCT); // don't propagate these flags
 
       ivl_assert(*this, left_);
       ivl_assert(*this, right_);
@@ -2118,7 +2157,7 @@ static bool is_whole_unpacked_array(const NetExpr*expr)
 NetExpr* PEBComp::elaborate_expr(Design*des, NetScope*scope,
 				 unsigned expr_wid, unsigned flags) const
 {
-      flags &= ~SYS_TASK_ARG; // don't propagate the SYS_TASK_ARG flag
+      flags &= ~(SYS_TASK_ARG | UNPACKED_STRUCT); // don't propagate these flags
 
       ivl_assert(*this, left_);
       ivl_assert(*this, right_);
@@ -2440,7 +2479,7 @@ unsigned PEBLeftWidth::test_width(Design*des, NetScope*scope, width_mode_t&mode)
 NetExpr*PEBLeftWidth::elaborate_expr(Design*des, NetScope*scope,
 				     unsigned expr_wid, unsigned flags) const
 {
-      flags &= ~SYS_TASK_ARG; // don't propagate the SYS_TASK_ARG flag
+      flags &= ~(SYS_TASK_ARG | UNPACKED_STRUCT); // don't propagate these flags
 
       ivl_assert(*this, left_);
 
@@ -3655,7 +3694,7 @@ NetExpr* PECallFunction::elaborate_sfunc_(Design*des, NetScope*scope,
 			                           use_width);
 			data_type = utype->element_type();
 		  }
-		  if (!data_type->packed()) {
+		  if (!data_type->vector_storage()) {
 			use_width = 0;
 			cerr << get_fileline() << ": error: "
 			     << "Invalid data type for " << name << "()."
@@ -4448,9 +4487,8 @@ static const char* default_word_name(const NetNet*net)
 
 /*
  * Test if the tail name (method_name argument) is a member name and
- * the net is a struct. If that turns out to be the case, and the
- * struct is packed, then return a NetExpr that selects the member out
- * of the variable.
+ * the net is a struct. If that turns out to be the case, then return
+ * a NetExpr that selects the member out of the variable.
  */
 static NetExpr* check_for_struct_members(const LineInfo*li,
 					 Design*des, NetScope*scope,
@@ -4461,13 +4499,6 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
       const netstruct_t*struct_type = net->struct_type();
       ivl_assert(*li, struct_type);
 
-      if (! struct_type->packed()) {
-	    cerr << li->get_fileline() << ": sorry: "
-		 << "Unpacked structures not supported here."
-		 << endl;
-	    des->errors += 1;
-	    return nullptr;
-      }
       const unsigned unpacked_dimensions = net->unpacked_dimensions();
 
       if (base_index.size() < unpacked_dimensions) {
@@ -4485,14 +4516,26 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
       for (unsigned idx = 0; idx < unpacked_dimensions; idx += 1)
             packed_base_index.pop_front();
 
-      unsigned long off;
+      unsigned long off = 0;
       unsigned long use_width;
       ivl_type_t member_type;
-      bool out_of_range;
-      if (!calculate_struct_member_part(li, des, scope, struct_type,
-					net->name(), member_path, off,
-					use_width, member_type, out_of_range))
+      bool out_of_range = false;
+      struct_part_t part;
+      if (!struct_type->packed()) {
+	    if (!packed_base_index.empty()) {
+		  report_unpacked_struct_select(des, *li, net->name());
+		  return nullptr;
+	    }
+	    if (!elaborate_struct_part(des, scope, *li, struct_type,
+				       member_path, false, part))
+		  return nullptr;
+
+      } else if (!calculate_struct_member_part(li, des, scope, struct_type,
+					       net->name(), member_path, off,
+					       use_width, member_type,
+					       out_of_range)) {
 	    return nullptr;
+      }
 
       if (out_of_range) {
 	    NetEConst*xxx = make_const_x(use_width);
@@ -4526,6 +4569,10 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
                        << net->name()
                        << as_indices(unpacked_indices) << "." << endl;
 
+                  if (!struct_type->packed()) {
+                        part.undefined = true;
+                        return select_struct_part(*li, nullptr, part);
+                  }
                   NetEConst*xxx = make_default_word(net, use_width);
                   xxx->set_line(*li);
                   return xxx;
@@ -4547,6 +4594,10 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
                        << net->name()
                        << as_indices(unpacked_indices_const) << "." << endl;
 
+                  if (!struct_type->packed()) {
+                        part.undefined = true;
+                        return select_struct_part(*li, nullptr, part);
+                  }
                   NetEConst*xxx = make_default_word(net, use_width);
                   xxx->set_line(*li);
                   return xxx;
@@ -4554,6 +4605,14 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 
             canon_index->set_line(*li);
       }
+
+      if (!struct_type->packed()) {
+	    NetESignal*sig = canon_index ? new NetESignal(net, canon_index)
+					 : new NetESignal(net);
+	    sig->set_line(*li);
+	    return select_struct_part(*li, sig, part);
+      }
+
 	// The dimensions in the expression must match the packed
 	// dimensions that are declared for the variable. For example,
 	// if foo is a packed array of struct, then this expression
@@ -5236,6 +5295,8 @@ NetExpr* PECallFunction::elaborate_expr(Design*des, NetScope*scope,
 	    return elaborate_sfunc_(des, scope, expr_wid, flags);
 
       NetExpr *result = elaborate_expr_(des, scope, flags);
+      if (result && unpacked_struct_type(result->net_type()))
+	    return check_unpacked_struct_operand(des, this, result, flags);
       if (!result || !type_is_vectorable(expr_type_))
 	    return result;
 
@@ -5245,7 +5306,7 @@ NetExpr* PECallFunction::elaborate_expr(Design*des, NetScope*scope,
 NetExpr* PECallFunction::elaborate_expr_(Design*des, NetScope*scope,
 					 unsigned flags) const
 {
-      flags &= ~SYS_TASK_ARG; // don't propagate the SYS_TASK_ARG flag
+      flags &= ~(SYS_TASK_ARG | UNPACKED_STRUCT); // don't propagate these flags
 
       if (chain_prefix_) return elaborate_expr_chain_(des, scope, flags);
 
@@ -7186,7 +7247,7 @@ NetExpr *PECast::elaborate_size_cast_(Design *des, NetScope *scope,
 				      bool signed_flag,
 				      unsigned int flags) const
 {
-      flags &= ~SYS_TASK_ARG;
+      flags &= ~(SYS_TASK_ARG | UNPACKED_STRUCT);
 
 	// A cast behaves exactly like an assignment to a temporary variable,
 	// so the temporary result size may affect the sub-expression width.
@@ -7205,6 +7266,32 @@ NetExpr *PECast::elaborate_size_cast_(Design *des, NetScope *scope,
 	// Pad up to the expression width. The extension method (zero/sign)
 	// depends on the type of enclosing expression.
       return pad_to_width(tmp, expr_wid, signed_flag, *this);
+}
+
+/*
+ * A value can be cast to an unpacked struct type if it could also be assigned
+ * to it.
+ */
+NetExpr *PECast::elaborate_struct_cast_(Design *des, NetScope *scope,
+					ivl_type_t target_type,
+					unsigned int flags) const
+{
+      auto res = elab_unpacked_struct(des, scope, base_.get(), target_type,
+				      flags & NEED_CONST);
+      if (!res)
+	    return nullptr;
+
+	// Any other type needs a bit-stream cast (IEEE1800-2017 6.24.3).
+      if (!target_type->type_compatible(res->net_type())) {
+	    cerr << get_fileline() << ": sorry: The cast of `" << *base_
+		 << "` to the unpacked struct type `" << *target_type
+		 << "` is not supported." << endl;
+	    des->errors++;
+	    delete res;
+	    return nullptr;
+      }
+
+      return check_unpacked_struct_operand(des, this, res, flags);
 }
 
 NetExpr *PECast::elaborate_type_cast_(Design *des, NetScope *scope,
@@ -7240,7 +7327,10 @@ NetExpr *PECast::elaborate_type_cast_(Design *des, NetScope *scope,
 	    return new NetENew(target_type, length_expr, base_expr);
       }
 
-      flags &= ~SYS_TASK_ARG;
+      if (unpacked_struct_type(target_type))
+	    return elaborate_struct_cast_(des, scope, target_type, flags);
+
+      flags &= ~(SYS_TASK_ARG | UNPACKED_STRUCT);
 
 	// A cast behaves exactly like an assignment to a temporary variable,
 	// so the temporary result size may affect the sub-expression width.
@@ -7253,9 +7343,19 @@ NetExpr *PECast::elaborate_type_cast_(Design *des, NetScope *scope,
       auto stream = dynamic_cast<const PEStreamingConcat *>(base_.get());
       auto sub = stream
 	    ? stream->elaborate_cast(des, scope, target_type, flags)
-	    : base_->elaborate_expr(des, scope, cast_width, flags);
+	    : base_->elaborate_expr(des, scope, cast_width,
+				    flags | UNPACKED_STRUCT);
       if (!sub)
 	    return nullptr;
+
+      if (unpacked_struct_type(sub->net_type())) {
+	    cerr << get_fileline() << ": sorry: The cast of the unpacked "
+		 << "struct `" << *base_ << "` to another type is not "
+		 << "supported." << endl;
+	    des->errors++;
+	    delete sub;
+	    return nullptr;
+      }
 
       NetExpr *tmp = nullptr;
       if (dynamic_cast<const netreal_t *>(target_type)) {
@@ -7339,7 +7439,7 @@ NetExpr* PECastSign::elaborate_expr(Design *des, NetScope *scope,
 {
       ivl_assert(*this, base_);
 
-      flags &= ~SYS_TASK_ARG; // don't propagate the SYS_TASK_ARG flag
+      flags &= ~(SYS_TASK_ARG | UNPACKED_STRUCT); // don't propagate these flags
 
       NetExpr *sub = base_->elaborate_expr(des, scope, expr_width_, flags);
       if (!sub)
@@ -7621,7 +7721,7 @@ NetExpr* PEConcat::elaborate_expr(Design*des, NetScope*scope,
 NetExpr* PEConcat::elaborate_expr(Design*des, NetScope*scope,
 				  unsigned expr_wid, unsigned flags) const
 {
-      flags &= ~SYS_TASK_ARG; // don't propagate the SYS_TASK_ARG flag
+      flags &= ~(SYS_TASK_ARG | UNPACKED_STRUCT); // don't propagate these flags
 
       concat_depth += 1;
 
@@ -7862,7 +7962,10 @@ NetExpr* PEStreamingConcat::elaborate_operand_(Design*des, NetScope*scope,
 	    return nullptr;
       }
 
-      NetExpr*expr = parm->elaborate_expr(des, scope, wid, flags);
+	// The vector of an unpacked struct has the members from left to right,
+	// which is also their order in a stream.
+      NetExpr*expr = parm->elaborate_expr(des, scope, wid,
+					  flags | UNPACKED_STRUCT);
       if (!expr)
 	    return nullptr;
 
@@ -8035,7 +8138,7 @@ bool PEStreamingConcat::reverse_slices_(Design*des, vector<NetExpr*>&items,
 NetExpr* PEStreamingConcat::elaborate_stream_(Design*des, NetScope*scope,
 					      unsigned flags) const
 {
-      flags &= ~SYS_TASK_ARG; // don't propagate the SYS_TASK_ARG flag
+      flags &= ~(SYS_TASK_ARG | UNPACKED_STRUCT); // don't propagate these flags
 
       bool flag = true;
 
@@ -9102,6 +9205,11 @@ NetExpr* PEIdent::elaborate_expr(Design*des, NetScope*scope,
 {
       bool need_const = NEED_CONST & flags;
 
+	// The caller checks the type of the value.
+      if (unpacked_struct_type(ntype))
+	    return elaborate_expr_(des, scope, ntype->packed_width(),
+				   flags | UNPACKED_STRUCT);
+
       symbol_search_results sr;
       lookup_ident(this, des, scope, sr);
 
@@ -9430,12 +9538,10 @@ NetExpr* PEIdent::elaborate_expr(Design*des, NetScope*scope,
 
       auto net_type = result->net_type();
       if (net_type && !net_type->packed())
-	    return result;
+	    return check_unpacked_struct_operand(des, this, result, flags);
 
       return pad_to_width(result, expr_wid, signed_flag_, *this);
 }
-
-static NetExpr* scale_expr_by_const(NetExpr*expr, unsigned long val);
 
 NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 				 unsigned expr_wid, unsigned flags) const
@@ -9945,7 +10051,7 @@ static verinum param_part_select_bits(const verinum&par_val, long wid,
  * the product cannot overflow. This mirrors the (file-static) make_mult_expr()
  * in netmisc.cc, which is not exported.
  */
-static NetExpr* scale_expr_by_const(NetExpr*expr, unsigned long val)
+NetExpr* scale_expr_by_const(NetExpr*expr, unsigned long val)
 {
       unsigned val_wid = 0;
       for (unsigned long tmp = val ; tmp > 1 ; tmp >>= 1)
@@ -10381,7 +10487,7 @@ NetExpr* PEIdent::elaborate_expr_param_slice_(const NetEConst*par_ex,
  * Add two non-negative bit-offset expressions, widening so the sum cannot
  * overflow. (make_add_expr() in netmisc.cc is file-static and not exported.)
  */
-static NetExpr* add_offset_exprs(NetExpr*a, NetExpr*b)
+NetExpr* add_offset_exprs(NetExpr*a, NetExpr*b)
 {
       unsigned w = a->expr_width();
       if (b->expr_width() > w) w = b->expr_width();
@@ -12002,6 +12108,12 @@ NetExpr* PEIdent::elaborate_expr_net(Design*des, NetScope*scope,
 
       dollar_queue_scope queue_scope(net);
 
+      if (unpacked_struct_type(net->net_type())
+	  && path_.back().index.size() > net->unpacked_dimensions()) {
+	    report_unpacked_struct_select(des, *this, net->name());
+	    return nullptr;
+      }
+
       if (net->unpacked_dimensions() > 0)
 	    return elaborate_expr_net_word_(des, scope, net, found_in,
                                             expr_wid, flags);
@@ -12798,6 +12910,28 @@ NetExpr*PETernary::elaborate_expr(Design*des, NetScope*scope,
 	    return 0;
       }
 
+	// The value of an unpacked struct must have the same type in both
+	// alternatives (IEEE1800-2017 11.4.11).
+      ivl_type_t struct_type = tru->net_type();
+      if (!unpacked_struct_type(struct_type))
+	    struct_type = fal->net_type();
+      if (unpacked_struct_type(struct_type)) {
+	    if (!struct_type->type_equivalent(tru->net_type())
+		|| !struct_type->type_equivalent(fal->net_type())) {
+		  cerr << get_fileline() << ": error: The alternatives of the "
+		       << "ternary do not have the same unpacked struct type."
+		       << endl;
+		  des->errors += 1;
+		  delete con;
+		  delete tru;
+		  delete fal;
+		  return nullptr;
+	    }
+	    NetETernary*res = new NetETernary(con, tru, fal, struct_type);
+	    res->set_line(*this);
+	    return res;
+      }
+
       ivl_variable_type_t tru_type = NetETernary::operand_type(tru);
       ivl_variable_type_t fal_type = NetETernary::operand_type(fal);
       if (! NetETernary::test_operand_compat(tru_type, fal_type)) {
@@ -12836,16 +12970,18 @@ NetExpr*PETernary::elaborate_expr(Design*des, NetScope*scope,
 }
 
 /*
- * If the target is a class handle or a virtual interface, then both
- * alternatives must be assignment compatible with the target. Elaborate
- * them with the type of the target, so that they are checked (and a null
- * or an interface instance is accepted) as in a direct assignment.
+ * If the target is a class handle, a virtual interface or an unpacked struct,
+ * then both alternatives must be assignment compatible with the target.
+ * Elaborate them with the type of the target, so that they are checked (and a
+ * null, an interface instance or an assignment pattern is accepted) as in a
+ * direct assignment.
  */
 NetExpr*PETernary::elaborate_expr(Design*des, NetScope*scope,
 				  ivl_type_t type, unsigned flags) const
 {
       if (!dynamic_cast<const netclass_t*>(type) &&
-	  !dynamic_cast<const netvirtual_interface_t*>(type))
+	  !dynamic_cast<const netvirtual_interface_t*>(type) &&
+	  !unpacked_struct_type(type))
 	    return PExpr::elaborate_expr(des, scope, type, flags);
 
       NetExpr*con = elaborate_condition_(des, scope, flags);
@@ -13006,7 +13142,7 @@ unsigned PEUnary::test_width(Design*des, NetScope*scope, width_mode_t&mode)
 NetExpr* PEUnary::elaborate_expr(Design*des, NetScope*scope,
 				 unsigned expr_wid, unsigned flags) const
 {
-      flags &= ~SYS_TASK_ARG; // don't propagate the SYS_TASK_ARG flag
+      flags &= ~(SYS_TASK_ARG | UNPACKED_STRUCT); // don't propagate these flags
       ivl_variable_type_t t;
 
       unsigned sub_width = expr_wid;

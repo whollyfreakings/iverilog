@@ -132,7 +132,9 @@ NetEBShift* NetEBShift::dup_expr() const
 
 NetEConcat* NetEConcat::dup_expr() const
 {
-      NetEConcat*dup = new NetEConcat(parms_.size(), repeat_, expr_type_);
+      NetEConcat*dup = net_type()
+	    ? new NetEConcat(parms_.size(), net_type())
+	    : new NetEConcat(parms_.size(), repeat_, expr_type_);
       ivl_assert(*this, dup);
       dup->set_line(*this);
       for (unsigned idx = 0 ;  idx < parms_.size() ;  idx += 1)
@@ -151,6 +153,8 @@ NetEConst* NetEConst::dup_expr() const
 {
       NetEConst*tmp = new NetEConst(value_);
       ivl_assert(*this, tmp);
+      if (unpacked_struct_type(net_type()))
+	    tmp->set_net_type(net_type());
       tmp->set_line(*this);
       return tmp;
 }

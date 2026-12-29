@@ -325,6 +325,18 @@ ostream& netevent_t::debug_dump(ostream&fd) const
       return fd;
 }
 
+ostream& netstruct_t::debug_dump(ostream&fd) const
+{
+      fd << (union_ ? "union" : "struct") << (packed_ ? " packed {" : " {");
+      const char*sep = "";
+      for (const member_t&cur : members_) {
+	    fd << sep << cur.name;
+	    sep = ", ";
+      }
+      fd << "}";
+      return fd;
+}
+
 ostream& netvector_t::debug_dump(ostream&o) const
 {
       o << "netvector_t:" << type_ << (signed_? " signed" : " unsigned") << packed_dims_;

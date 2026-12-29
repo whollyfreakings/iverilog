@@ -1003,7 +1003,7 @@ NetExpr* NetESelect::evaluate_function(const LineInfo&loc,
 				map<perm_string,LocalVar>&context_map) const
 {
       NetExpr*sub_exp = expr_->evaluate_function(loc, context_map);
-      ivl_assert(loc, sub_exp);
+      if (!sub_exp) return 0;
 
       const NetEConst*sub_const = dynamic_cast<NetEConst*> (sub_exp);
       ivl_assert(loc, sub_exp);
@@ -1020,7 +1020,7 @@ NetExpr* NetESelect::evaluate_function(const LineInfo&loc,
       long base = 0;
       if (base_) {
 	    NetExpr*base_val = base_->evaluate_function(loc, context_map);
-	    ivl_assert(loc, base_val);
+	    if (!base_val) return 0;
 
 	    const NetEConst*base_const = dynamic_cast<NetEConst*>(base_val);
 	    ivl_assert(loc, base_const);
@@ -1136,6 +1136,7 @@ NetExpr* NetETernary::evaluate_function(const LineInfo&loc,
 				map<perm_string,LocalVar>&context_map) const
 {
       unique_ptr<NetExpr> cval (cond_->evaluate_function(loc, context_map));
+      if (!cval) return 0;
 
       switch (const_logical(cval.get())) {
 
@@ -1207,8 +1208,16 @@ NetExpr* NetEUFunc::evaluate_function(const LineInfo&loc,
       ivl_assert(*this, def);
 
       vector<NetExpr*>args(parms_.size());
-      for (unsigned idx = 0 ;  idx < parms_.size() ;  idx += 1)
+      bool flag = true;
+      for (unsigned idx = 0 ;  idx < parms_.size() ;  idx += 1) {
 	    args[idx] = parms_[idx]->evaluate_function(loc, context_map);
+	    if (!args[idx]) flag = false;
+      }
+      if (!flag) {
+	    for (NetExpr*arg : args)
+		  delete arg;
+	    return 0;
+      }
 
       NetExpr*res = def->evaluate_function(*this, args);
       if (NetEConst*value = dynamic_cast<NetEConst*>(res)) {

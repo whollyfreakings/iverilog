@@ -1,0 +1,12 @@
+ivltests/sv_ustruct_pattern_fail.v:13: error: Struct assignment pattern expects 2 element(s) in this context.
+ivltests/sv_ustruct_pattern_fail.v:13:      : Found 1 element(s).
+ivltests/sv_ustruct_pattern_fail.v:14: error: Struct assignment pattern expects 2 element(s) in this context.
+ivltests/sv_ustruct_pattern_fail.v:14:      : Found 3 element(s).
+ivltests/sv_ustruct_pattern_fail.v:15: error: Assignment pattern has no value for member `tag` and no default.
+ivltests/sv_ustruct_pattern_fail.v:16: error: Member `addr` is specified more than once in the assignment pattern.
+ivltests/sv_ustruct_pattern_fail.v:17: error: Struct has no member named `other`.
+ivltests/sv_ustruct_pattern_fail.v:18: error: The value of `b` is an unpacked struct, which can not be used here.
+ivltests/sv_ustruct_pattern_fail.v:19: error: The expression '{8'd1, 4'd2}' cannot be implicitly cast to the target type.
+ivltests/sv_ustruct_pattern_fail.v:20: error: Struct assignment pattern expects 2 element(s) in this context.
+ivltests/sv_ustruct_pattern_fail.v:20:      : Found 0 element(s).
+8 error(s) during elaboration.

@@ -156,6 +156,7 @@ class PAssign  : public PAssign_ {
       virtual NetProc* elaborate(Design*des, NetScope*scope) const override;
 
     private:
+      NetProc* elaborate_statement_(Design*des, NetScope*scope) const;
       NetProc* elaborate_compressed_(Design*des, NetScope*scope) const;
       char op_;
 };
@@ -172,6 +173,7 @@ class PAssignNB  : public PAssign_ {
       virtual NetProc* elaborate(Design*des, NetScope*scope) const override;
 
     private:
+      NetProc* elaborate_statement_(Design*des, NetScope*scope) const;
       NetProc*assign_to_memory_(class NetMemory*, PExpr*,
 				Design*des, NetScope*scope) const;
 };

@@ -33,6 +33,7 @@
 # include  "netvector.h"
 # include  "netenum.h"
 # include  "netscalar.h"
+# include  "struct_part.h"
 # include  "compiler.h"
 # include  <cstdlib>
 # include  <iostream>
@@ -324,6 +325,23 @@ NetAssign_*PEIdent::elaborate_lval_var_(Design *des, NetScope *scope,
       }
       if (lv == nullptr)
 	    return nullptr;
+
+      if (const netstruct_t*struct_type = unpacked_struct_type(reg->net_type())) {
+	    if (base_path.back().index.size() > reg->unpacked_dimensions()) {
+		  report_unpacked_struct_select(des, *this, reg->name());
+		  delete lv;
+		  return nullptr;
+	    }
+	    if (!member_path.empty()) {
+		  if (!elaborate_lval_net_struct_part_(des, scope, lv,
+						       struct_type, member_path,
+						       need_const_idx, is_force)) {
+			delete lv;
+			return nullptr;
+		  }
+		  return lv;
+	    }
+      }
 
 	// If we find that the matched variable is a packed struct,
 	// then we can handled it with the net_packed_member_ method.
@@ -1503,6 +1521,31 @@ NetAssign_* PEIdent::elaborate_lval_packed_member_(Design*des, NetScope*scope,
 }
 
 /*
+ * This is the same for a variable of an unpacked struct type. The lv is
+ * already attached to the variable.
+ */
+bool PEIdent::elaborate_lval_net_struct_part_(Design*des, NetScope*scope,
+					      NetAssign_*lv,
+					      const netstruct_t*type,
+					      const pform_name_t&member_path,
+					      bool need_const, bool is_force) const
+{
+      struct_part_t part;
+      if (!elaborate_struct_part(des, scope, *this, type, member_path,
+				 need_const, part))
+	    return false;
+
+      if (lv->sig()->type() == NetNet::UNRESOLVED_WIRE && !is_force) {
+	    ivl_assert(*this, lv->sig()->coerced_to_uwire());
+	    report_mixed_assignment_conflict_("variable");
+	    des->errors += 1;
+	    return false;
+      }
+
+      return set_struct_part(des, scope, *this, lv, part);
+}
+
+/*
  * This method is caled to handle l-value identifiers that are packed
  * structs. The lv is already attached to the variable, so this method
  * calculates the part select that is defined by the member_path. For
@@ -1533,13 +1576,6 @@ bool PEIdent::elaborate_lval_net_packed_member_(Design*des, NetScope*scope,
 	    cerr << get_fileline() << ": PEIdent::elaborate_lval_net_packed_member_: "
 		 << "Type=" << *struct_type
 		 << endl;
-      }
-
-      if (! struct_type->packed()) {
-	    cerr << get_fileline() << ": sorry: Only packed structures "
-		 << "are supported in l-value." << endl;
-	    des->errors += 1;
-	    return false;
       }
 
 	// Looking for the base name. We need that to know about

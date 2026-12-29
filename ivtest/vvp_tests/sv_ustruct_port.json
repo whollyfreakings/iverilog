@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_ustruct_port.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "The target can not translate a port that drives a part of a net",
+        "type"      : "NI"
+    }
+}

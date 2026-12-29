@@ -385,6 +385,35 @@ extern NetEConst*make_const_val(unsigned long val);
 extern NetEConst*make_const_val_s(long val);
 
 /*
+ * Elaborate an expression for a target that is an unpacked struct. This does
+ * not check if the type of the value is the type of the target.
+ */
+extern NetExpr*elab_unpacked_struct(Design*des, NetScope*scope, PExpr*pe,
+				    ivl_type_t type, bool need_const);
+
+/*
+ * The value of an unpacked struct is only useful for an expression that sets
+ * the PExpr::UNPACKED_STRUCT flag. If this is such a value and the flag is not
+ * set, then print an error message and return nil. Otherwise return expr.
+ */
+extern NetExpr*check_unpacked_struct_operand(Design*des, const PExpr*pe,
+					     NetExpr*expr, unsigned flags);
+/*
+ * If one of the types is an unpacked struct, then an assignment from one to
+ * the other needs the same type on both sides.
+ */
+extern bool unpacked_struct_mismatch(ivl_type_t a, ivl_type_t b);
+extern void report_unpacked_struct_select(Design*des, const LineInfo&loc,
+					  perm_string name);
+
+/*
+ * Multiply an index with a constant, or add two offsets. The result is wide
+ * enough, so that it cannot overflow.
+ */
+extern NetExpr*scale_expr_by_const(NetExpr*expr, unsigned long val);
+extern NetExpr*add_offset_exprs(NetExpr*a, NetExpr*b);
+
+/*
  * Make the expression for the index of the last element, "[$]", of the
  * queue property pidx of the class object sig.
  */
@@ -504,11 +533,13 @@ extern bool is_array_reduction_method(perm_string name);
 
 /*
  * This function is a variant of elab_and_eval that elaborates and
- * evaluates the arguments of a system task.
+ * evaluates the arguments of a system task. The extra_flags are more
+ * flags for PExpr::elaborate_expr().
  */
 extern NetExpr* elab_sys_task_arg(Design*des, NetScope*scope,
                                   perm_string name, unsigned arg_idx,
-                                  PExpr*pe, bool need_const =false);
+                                  PExpr*pe, bool need_const =false,
+                                  unsigned extra_flags =0);
 /*
  * This function elaborates an expression as if it is for the r-value
  * of an assignment, The lv_type and lv_width are the type and width

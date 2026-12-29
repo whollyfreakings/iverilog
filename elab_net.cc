@@ -27,6 +27,7 @@
 # include  "netscalar.h"
 # include  "netstruct.h"
 # include  "netvector.h"
+# include  "struct_part.h"
 # include  "compiler.h"
 
 # include  <cstdlib>
@@ -649,6 +650,15 @@ NetNet* PEIdent::elaborate_lnet_common_(Design*des, NetScope*scope,
 	    return 0;
       }
 
+      const netstruct_t*unpacked_struct = unpacked_struct_type(sig->net_type());
+      if (unpacked_struct
+	  && path_tail.index.size() > sig->unpacked_dimensions()) {
+	    report_unpacked_struct_select(des, *this, sig->name());
+	    return nullptr;
+      }
+      // The type of a selected member of an unpacked struct.
+      ivl_type_t part_type = nullptr;
+
       // Default part select is the entire word.
       unsigned midx = sig->vector_width()-1, lidx = 0;
       // The default word select is the first.
@@ -750,7 +760,14 @@ NetNet* PEIdent::elaborate_lnet_common_(Design*des, NetScope*scope,
 			     << " to index l-value array." << endl;
 	    }
 
-	    if (sig->struct_type() && !member_path.empty()) {
+	    if (unpacked_struct && !member_path.empty()) {
+
+		  if (!elaborate_lnet_struct_part_(des, scope, unpacked_struct,
+						   member_path, midx, lidx,
+						   part_type))
+			return nullptr;
+
+	    } else if (sig->struct_type() && !member_path.empty()) {
 
 		    // This is a structure and there was a method path detected.
 		    // We have already broken the path_ into the path to the net
@@ -857,7 +874,7 @@ NetNet* PEIdent::elaborate_lnet_common_(Design*des, NetScope*scope,
 	   whole signal at offset zero. A select with the same width
 	   can still be offset and extend beyond the signal. */
 
-      if (subnet_wid != sig->vector_width() || lidx != 0) {
+      if (subnet_wid != sig->vector_width() || lidx != 0 || part_type) {
 	      /* If we are processing a tran or inout, then the
 		 partselect is bi-directional. Otherwise, it is a
 		 Part-to-Vector select. */
@@ -870,11 +887,12 @@ NetNet* PEIdent::elaborate_lnet_common_(Design*des, NetScope*scope,
 		       << " wid=" << subnet_wid <<"]"
 		       << endl;
 
-	    const netvector_t*tmp2_vec = new netvector_t(sig->data_type(),
-	                                                 subnet_wid-1,0);
+	    if (!part_type)
+		  part_type = new netvector_t(sig->data_type(),
+					      subnet_wid-1,0);
 	    NetNet*subsig = new NetNet(sig->scope(),
 				       sig->scope()->local_symbol(),
-				       NetNet::WIRE, tmp2_vec);
+				       NetNet::WIRE, part_type);
 	    subsig->local_flag(true);
 	    subsig->set_line(*this);
 
@@ -928,6 +946,35 @@ NetNet* PEIdent::elaborate_lnet_common_(Design*des, NetScope*scope,
       }
 
       return sig;
+}
+
+/*
+ * Find the part of an unpacked struct that the member path selects. The type
+ * is the type of the net that drives this part.
+ */
+bool PEIdent::elaborate_lnet_struct_part_(Design*des, NetScope*scope,
+					  const netstruct_t*struct_type,
+					  const pform_name_t&member_path,
+					  unsigned&midx, unsigned&lidx,
+					  ivl_type_t&type) const
+{
+      struct_part_t part;
+      if (!elaborate_struct_part(des, scope, *this, struct_type, member_path,
+				 true, part))
+	    return false;
+
+      if (part.undefined || !part.selects.empty()) {
+	    cerr << get_fileline() << ": error: The select of " << path_
+		 << " is out of range." << endl;
+	    des->errors += 1;
+	    return false;
+      }
+
+      lidx = part.off;
+      midx = lidx + part.wid - 1;
+      type = part.whole ? part.type
+			: new netvector_t(part.type->base_type(), part.wid-1, 0);
+      return true;
 }
 
 bool PEIdent::elaborate_lnet_packed_member_(Design*des, NetScope*scope,
@@ -1161,6 +1208,15 @@ NetNet* PEIdent::elaborate_subport(Design*des, NetScope*scope) const
 	    }
 	    scope->add_module_port_net(sig);
 	    return sig;
+      }
+
+      if (unpacked_struct_type(sig->net_type())
+	  && (!path_.back().index.empty() || path_.size() > 1)) {
+	    cerr << get_fileline() << ": sorry: A port that is only a part "
+		 << "of an unpacked struct (" << path_ << ") is not supported."
+		 << endl;
+	    des->errors += 1;
+	    return 0;
       }
 
 	/* Evaluate the part/bit select expressions, to get the part

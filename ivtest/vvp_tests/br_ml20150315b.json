@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "br_ml20150315b.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "A select of a one bit struct is translated to a select of a scalar",
+        "type"      : "NI"
+    }
+}

@@ -1156,6 +1156,60 @@ NetExpr* elab_assoc_key(Design*des, NetScope*scope,
       return tmp;
 }
 
+NetExpr* elab_unpacked_struct(Design*des, NetScope*scope, PExpr*pe,
+			      ivl_type_t type, bool need_const)
+{
+      unsigned flags = PExpr::UNPACKED_STRUCT;
+      if (need_const)
+            flags |= PExpr::NEED_CONST;
+
+	// These expressions depend on the type of the target.
+      if (dynamic_cast<const PEAssignPattern*>(pe) ||
+	  dynamic_cast<const PETernary*>(pe))
+	    return pe->elaborate_expr(des, scope, type, flags);
+
+      PExpr::width_mode_t mode = PExpr::SIZED;
+      pe->test_width(des, scope, mode);
+      return pe->elaborate_expr(des, scope, pe->expr_width(), flags);
+}
+
+NetExpr* check_unpacked_struct_operand(Design*des, const PExpr*pe,
+				       NetExpr*expr, unsigned flags)
+{
+      if (!expr || (flags & PExpr::UNPACKED_STRUCT)
+	  || !unpacked_struct_type(expr->net_type()))
+	    return expr;
+
+      if (flags & PExpr::SYS_TASK_ARG) {
+	    cerr << pe->get_fileline() << ": sorry: The unpacked struct `"
+		 << *pe << "` is not supported as an argument of a system"
+		 << " task or function." << endl;
+      } else {
+	    cerr << pe->get_fileline() << ": error: The value of `" << *pe
+		 << "` is an unpacked struct, which can not be used here."
+		 << endl;
+      }
+      des->errors += 1;
+      delete expr;
+      return nullptr;
+}
+
+bool unpacked_struct_mismatch(ivl_type_t a, ivl_type_t b)
+{
+      if (!unpacked_struct_type(a) && !unpacked_struct_type(b))
+	    return false;
+
+      return !a || !b || !a->type_equivalent(b);
+}
+
+void report_unpacked_struct_select(Design*des, const LineInfo&loc,
+				   perm_string name)
+{
+      cerr << loc.get_fileline() << ": error: Can not select part of the "
+	   << "unpacked struct `" << name << "`." << endl;
+      des->errors += 1;
+}
+
 NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
 		       ivl_type_t lv_net_type, bool need_const)
 {
@@ -1171,7 +1225,10 @@ NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
       if (need_const)
             flags |= PExpr::NEED_CONST;
 
-      NetExpr*tmp = pe->elaborate_expr(des, scope, lv_net_type, flags);
+      const bool struct_target = unpacked_struct_type(lv_net_type);
+      NetExpr*tmp = struct_target
+	    ? elab_unpacked_struct(des, scope, pe, lv_net_type, need_const)
+	    : pe->elaborate_expr(des, scope, lv_net_type, flags);
       if (tmp == 0) return 0;
 
       ivl_variable_type_t cast_type = ivl_type_base(lv_net_type);
@@ -1202,6 +1259,8 @@ NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
 	    } else {
 		  compatible = cast_type == expr_type;
 	    }
+      } else if (struct_target) {
+	    compatible = lv_net_type->type_compatible(tmp->net_type());
       } else if (cast_type == IVL_VT_NO_TYPE) {
 	    compatible = true;
       } else {
@@ -1266,7 +1325,8 @@ NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
 }
 
 NetExpr* elab_sys_task_arg(Design*des, NetScope*scope, perm_string name,
-                           unsigned arg_idx, PExpr*pe, bool need_const)
+                           unsigned arg_idx, PExpr*pe, bool need_const,
+                           unsigned extra_flags)
 {
       if (!pe)
 	    return nullptr;
@@ -1285,7 +1345,7 @@ NetExpr* elab_sys_task_arg(Design*des, NetScope*scope, perm_string name,
                  << ", mode=" << PExpr::width_mode_name(mode) << endl;
       }
 
-      unsigned flags = PExpr::SYS_TASK_ARG;
+      unsigned flags = PExpr::SYS_TASK_ARG | extra_flags;
       if (need_const)
             flags |= PExpr::NEED_CONST;
 
@@ -1521,6 +1581,14 @@ void eval_expr(NetExpr*&expr, int context_width)
 
       NetExpr*tmp = expr->eval_tree();
       if (tmp != 0) {
+	      // A constant value of an unpacked struct keeps its type.
+	    const NetEConst*tmp_c = dynamic_cast<const NetEConst*>(tmp);
+	    if (tmp_c && !tmp->net_type()
+		&& unpacked_struct_type(expr->net_type())) {
+		  verinum val = tmp_c->value();
+		  delete tmp;
+		  tmp = new NetEConst(expr->net_type(), val);
+	    }
 	    tmp->set_line(*expr);
 	    delete expr;
 	    expr = tmp;

@@ -1,0 +1,18 @@
+ivltests/sv_ustruct_member_fail.v:13: error: Duplicate struct member 'flag'.
+ivltests/sv_ustruct_member_fail.v:22: error: There is no member other in type `struct {addr, parts, valid}`.
+ivltests/sv_ustruct_member_fail.v:23: error: The select of w.addr['sd8] is out of range.
+ivltests/sv_ustruct_member_fail.v:24: error: A reference to a net or variable (`idx') is not allowed in a constant expression.
+ivltests/sv_ustruct_member_fail.v:27: error: There is no member other in type `struct {addr, parts, valid}`.
+ivltests/sv_ustruct_member_fail.v:28: error: There is no member other in type `struct {addr, parts, valid}`.
+ivltests/sv_ustruct_member_fail.v:29: error: There is no member other in type `netvector_t:logic unsigned[7:0]`.
+ivltests/sv_ustruct_member_fail.v:30: error: Struct member addr['sd1]['sd2] of type `netvector_t:logic unsigned[7:0]` can not be indexed this way.
+ivltests/sv_ustruct_member_fail.v:31: error: The part select of struct member addr['sd0:'sd3] is out of order.
+ivltests/sv_ustruct_member_fail.v:32: error: Struct member valid['sd0] of type `netvector_t:logic unsigned` can not be indexed this way.
+ivltests/sv_ustruct_member_fail.v:33: error: Struct member addr['sd1]['sd2] of type `netvector_t:logic unsigned[7:0]` can not be indexed this way.
+ivltests/sv_ustruct_member_fail.v:34: error: A reference to a net or variable (`idx') is not allowed in a constant expression.
+ivltests/sv_ustruct_member_fail.v:35: error: Struct member valid['sd0] of type `netvector_t:logic unsigned` can not be indexed this way.
+ivltests/sv_ustruct_member_fail.v:36: error: Object test.a has no method "valid(...)".
+ivltests/sv_ustruct_member_fail.v:37: error: The part select of struct member parts['sd2:'sd1] exceeds the declared bounds.
+ivltests/sv_ustruct_member_fail.v:38: error: The part select of struct member parts[-('sd1)+:'sd2] exceeds the declared bounds.
+ivltests/sv_ustruct_member_fail.v:39: error: The part select of struct member parts['sd6:'sd3] exceeds the declared bounds.
+17 error(s) during elaboration.

@@ -3305,6 +3305,10 @@ class NetAssign_ {
       explicit NetAssign_(NetNet*sig);
       ~NetAssign_();
 
+	// Make another l-value for the same variable, array element or
+	// property, but without the part select.
+      NetAssign_* dup_target() const;
+
       NetAssign_(const NetAssign_&) = delete;
       NetAssign_& operator=(const NetAssign_&) = delete;
 
@@ -3325,6 +3329,8 @@ class NetAssign_ {
       ivl_select_type_t select_type() const;
 
       void set_word(NetExpr*);
+	// Remove the word expression, and pass it to the caller.
+      NetExpr* release_word();
 	// Set a part select expression for the l-value vector. Note
 	// that the expression calculates a CANONICAL bit address.
       void set_part(NetExpr* loff, unsigned wid,
@@ -4940,6 +4946,8 @@ class NetEConcat  : public NetExpr {
 
     public:
       NetEConcat(unsigned cnt, unsigned repeat, ivl_variable_type_t vt);
+	// This is the value of an unpacked struct with cnt members.
+      NetEConcat(unsigned cnt, ivl_type_t type);
       ~NetEConcat() override;
 
 	// Manipulate the parameters.

@@ -254,6 +254,12 @@ NetEConcat::NetEConcat(unsigned cnt, unsigned r, ivl_variable_type_t vt)
       expr_width(0);
 }
 
+NetEConcat::NetEConcat(unsigned cnt, ivl_type_t type)
+: NetExpr(type), parms_(cnt), repeat_(1), expr_type_(type->base_type())
+{
+      expr_width(0);
+}
+
 NetEConcat::~NetEConcat()
 {
       for (unsigned idx = 0 ;  idx < parms_.size() ;  idx += 1)

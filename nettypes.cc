@@ -19,6 +19,7 @@
 
 # include  "nettypes.h"
 # include  "netenum.h"
+# include  "netstruct.h"
 # include  <iostream>
 # include  <cassert>
 
@@ -40,6 +41,11 @@ bool ivl_type_s::packed(void) const
 long ivl_type_s::packed_width(void) const
 {
       return 1;
+}
+
+bool ivl_type_s::vector_storage(void) const
+{
+      return packed();
 }
 
 netranges_t ivl_type_s::slice_dimensions() const
@@ -224,4 +230,10 @@ bool packed_type_compatible(ivl_type_t type)
 	    return true;
 
       return false;
+}
+
+const netstruct_t* unpacked_struct_type(ivl_type_t type)
+{
+      const netstruct_t*res = dynamic_cast<const netstruct_t*>(type);
+      return res && !res->packed() && res->vector_storage() ? res : nullptr;
 }

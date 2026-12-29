@@ -66,6 +66,8 @@ class PExpr : public LineInfo {
       static const unsigned SYS_TASK_ARG = 0x2;
       static const unsigned ANNOTATABLE  = 0x4;
       static const unsigned WHOLE_VARIABLE = 0x8;
+	// The caller accepts the value of a whole unpacked struct.
+      static const unsigned UNPACKED_STRUCT = 0x10;
 
 	// Convert width mode to human-readable form.
       static const char*width_mode_name(width_mode_t mode);
@@ -660,6 +662,12 @@ class PEIdent : public PExpr {
       NetAssign_*elaborate_lval_packed_member_(Design*, NetScope*,
 					       NetAssign_*, ivl_type_t type,
 					       const pform_name_t&path) const;
+      bool elaborate_lval_net_struct_part_(Design*des, NetScope*scope,
+					   NetAssign_*lv,
+					   const netstruct_t*type,
+					   const pform_name_t&member_path,
+					   bool need_const,
+					   bool is_force) const;
       bool elaborate_lval_net_packed_member_(Design*, NetScope*,
 					     NetAssign_*,
 					     pform_name_t member_path, bool is_force) const;
@@ -777,6 +785,12 @@ class PEIdent : public PExpr {
       NetNet* elaborate_lnet_common_(Design*des, NetScope*scope,
 				     bool bidirectional_flag,
 				     bool var_allowed_in_sv) const;
+
+      bool elaborate_lnet_struct_part_(Design*des, NetScope*scope,
+				       const netstruct_t*struct_type,
+				       const pform_name_t&member_path,
+				       unsigned&midx, unsigned&lidx,
+				       ivl_type_t&type) const;
 
       bool elaborate_lnet_packed_member_(Design*des, NetScope*scope,
 					 const NetNet*sig,
@@ -1351,6 +1365,9 @@ class PECast : public PExpr {
 				    unsigned int target_width,
 				    bool signed_flag,
 				    unsigned int flags) const;
+      NetExpr *elaborate_struct_cast_(Design *des, NetScope *scope,
+				      ivl_type_t target_type,
+				      unsigned int flags) const;
       NetExpr *elaborate_type_cast_(Design *des, NetScope *scope,
 				    unsigned int expr_wid,
 				    ivl_type_t target_type,

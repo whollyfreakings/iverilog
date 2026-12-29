@@ -110,7 +110,7 @@ static void sig_check_data_type(Design*des, const NetScope*scope,
 	    }
       }
 
-      if (type->packed()) {
+      if (type->vector_storage()) {
 	    switch (type->base_type()) {
 	    case IVL_VT_LOGIC: // 4-state packed is allowed by the standard
 	    case IVL_VT_BOOL: // Icarus allows 2-state packed as an extension

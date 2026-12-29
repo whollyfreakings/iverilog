@@ -1,0 +1,7 @@
+ivltests/sv_ustruct_type_fail.v:23 error: Packed array base-type `entry_t` is not packed.
+ivltests/sv_ustruct_type_fail.v:11: error: Member entry of packed struct/union must be packed.
+ivltests/sv_ustruct_type_fail.v:17: sorry: Member `weight` of type `real` is not supported in an unpacked struct.
+ivltests/sv_ustruct_type_fail.v:18: sorry: Member `name` of type `string` is not supported in an unpacked struct.
+ivltests/sv_ustruct_type_fail.v:19: sorry: Member `queue` of type `queue of netvector_t:logic unsigned` is not supported in an unpacked struct.
+ivltests/sv_ustruct_type_fail.v:20: sorry: Member `dyn` of type `dynamic array of netvector_t:logic unsigned` is not supported in an unpacked struct.
+9 error(s) during elaboration.

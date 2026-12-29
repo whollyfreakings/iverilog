@@ -104,9 +104,27 @@ const netstruct_t::member_t* netstruct_t::packed_member(perm_string name, unsign
       return 0;
 }
 
+/*
+ * The members of an unpacked struct can be laid out in one vector, the same as
+ * those of a packed struct, if each of the members can be stored in a vector.
+ */
+bool netstruct_t::vector_storage() const
+{
+      if (packed_)
+	    return true;
+      if (union_ || members_.empty())
+	    return false;
+
+      for (const member_t&cur : members_) {
+	    if (!cur.net_type->vector_storage())
+		  return false;
+      }
+      return true;
+}
+
 long netstruct_t::packed_width(void) const
 {
-      if (! packed_)
+      if (! vector_storage())
 	    return -1;
 
 	// If this is a packed union, then all the members are the
@@ -126,7 +144,7 @@ long netstruct_t::packed_width(void) const
 	    return res;
       }
 
-	// The width of a packed struct is the sum of member widths.
+	// The width of a struct is the sum of member widths.
       long res = 0;
       for (size_t idx = 0 ; idx < members_.size() ; idx += 1)
 	    res += members_[idx].net_type->packed_width();
@@ -143,7 +161,7 @@ netranges_t netstruct_t::slice_dimensions() const
 
 ivl_variable_type_t netstruct_t::base_type() const
 {
-      if (! packed_)
+      if (! vector_storage())
 	    return IVL_VT_NO_TYPE;
 
       for (size_t idx = 0 ;  idx < members_.size() ; idx += 1) {
@@ -156,6 +174,11 @@ ivl_variable_type_t netstruct_t::base_type() const
 
 bool netstruct_t::test_compatibility(ivl_type_t that) const
 {
+	// Only a value of the same type can be assigned to an unpacked
+	// struct (IEEE1800-2017 6.22).
+      if (!packed_)
+	    return test_equivalence(that);
+
       return packed_type_compatible(that);
 }
 

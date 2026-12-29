@@ -76,9 +76,12 @@ static void emit_sig_id(ivl_signal_t sig)
       fprintf(vlog_out, "\n");
 }
 
+/*
+ * A local variable is a temporary that is used by the statements of the
+ * scope, so it also needs a definition.
+ */
 static void emit_var_def(ivl_signal_t sig)
 {
-      if (ivl_signal_local(sig)) return;
       fprintf(vlog_out, "%*c", indent, ' ');
       if (ivl_signal_integer(sig)) {
 	    fprintf(vlog_out, "integer ");

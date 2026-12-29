@@ -77,6 +77,17 @@ NetAssign_::~NetAssign_()
       delete word_;
 }
 
+NetAssign_* NetAssign_::dup_target() const
+{
+      NetAssign_*res = nest_ ? new NetAssign_(nest_->dup_target())
+			     : new NetAssign_(sig_.get());
+      if (word_)
+	    res->word_ = word_->dup_expr();
+      res->member_ = member_;
+      res->member_idx_ = member_idx_;
+      return res;
+}
+
 string NetAssign_::get_fileline() const
 {
       if (sig_) return sig_->get_fileline();
@@ -93,6 +104,13 @@ void NetAssign_::set_word(NetExpr*r)
 {
       ivl_assert(*this, word_ == 0);
       word_ = r;
+}
+
+NetExpr* NetAssign_::release_word()
+{
+      NetExpr*res = word_;
+      word_ = 0;
+      return res;
 }
 
 NetExpr* NetAssign_::word()

@@ -100,6 +100,11 @@ static expr_sign_t expr_get_select_sign_type(ivl_expr_t expr,
 	      /* If the expression being padded is not a signal then don't
 	       * skip the soft unsigned context from the binary operator. */
 	    if (ivl_expr_type(oper1) != IVL_EX_SIGNAL) can_skip_unsigned -= 1;
+	      /* If there is no padding, then this is only a cast to unsigned
+	       * and that is never optional. */
+	    if (ivl_expr_width(expr) == ivl_expr_width(oper1)) {
+		  can_skip_unsigned = 0;
+	    }
       }
 
 	/* Check to see if the expression sign needs to be forced. */
@@ -889,6 +894,177 @@ static void check_select_signed(ivl_expr_t sig_expr, ivl_expr_t sel_expr,
       }
 }
 
+/*
+ * Return true if the expression has a function call that can have an effect,
+ * or give another value, each time it is evaluated.
+ */
+static unsigned has_function_call(ivl_expr_t expr)
+{
+      unsigned idx;
+      if (! expr) return 0;
+      switch (ivl_expr_type(expr)) {
+	case IVL_EX_UFUNC:
+	    return 1;
+	case IVL_EX_SFUNC:
+	    if (strcmp(ivl_expr_name(expr), "$signed") &&
+	        strcmp(ivl_expr_name(expr), "$unsigned") &&
+	        strcmp(ivl_expr_name(expr), "$clog2")) return 1;
+	    // fallthrough
+	case IVL_EX_CONCAT:
+	    for (idx = 0; idx < ivl_expr_parms(expr); idx += 1) {
+		  if (has_function_call(ivl_expr_parm(expr, idx))) return 1;
+	    }
+	    return 0;
+	case IVL_EX_TERNARY:
+	    if (has_function_call(ivl_expr_oper3(expr))) return 1;
+	    // fallthrough
+	case IVL_EX_BINARY:
+	case IVL_EX_SELECT:
+	    if (has_function_call(ivl_expr_oper2(expr))) return 1;
+	    // fallthrough
+	case IVL_EX_UNARY:
+	case IVL_EX_SIGNAL:
+	    return has_function_call(ivl_expr_oper1(expr));
+	default:
+	    return 0;
+      }
+}
+
+/*
+ * The index of a struct member is emitted more than once. This would silently
+ * give a wrong result if it has a function call.
+ */
+static void check_member_index(ivl_expr_t expr)
+{
+      static const char *last_file = 0;
+      static unsigned last_lineno = 0;
+      if (! has_function_call(expr)) return;
+	/* This is called for each bit, so only report it once for a line. */
+      if (last_file && ! strcmp(last_file, ivl_expr_file(expr)) &&
+          last_lineno == ivl_expr_lineno(expr)) return;
+      last_file = ivl_expr_file(expr);
+      last_lineno = ivl_expr_lineno(expr);
+      fprintf(stderr, "%s:%u: vlog95 sorry: A function call in the index of "
+                      "a struct member is not supported.\n",
+                      ivl_expr_file(expr), ivl_expr_lineno(expr));
+      vlog_errors += 1;
+}
+
+/*
+ * Return the source of a select. The cast of a member with a two state type
+ * is a noop.
+ */
+static ivl_expr_t get_select_source(ivl_expr_t expr)
+{
+      ivl_expr_t src = ivl_expr_oper1(expr);
+      while ((ivl_expr_type(src) == IVL_EX_BINARY ||
+              ivl_expr_type(src) == IVL_EX_UNARY) &&
+             ivl_expr_opcode(src) == '2') src = ivl_expr_oper1(src);
+      return src;
+}
+
+/*
+ * A part of a member of an unpacked struct is a select from the select of the
+ * member. If the source of all the selects is a zero based signal or a
+ * parameter then return the expression for it.
+ */
+static ivl_expr_t get_nested_select_source(ivl_expr_t expr)
+{
+      ivl_expr_t src = get_select_source(expr);
+      int msb, lsb;
+      if (ivl_expr_type(src) != IVL_EX_SELECT) return 0;
+      while (ivl_expr_type(src) == IVL_EX_SELECT) {
+	    if (! ivl_expr_oper2(src)) return 0;
+	    src = get_select_source(src);
+      }
+	/* A parameter is always zero based in 1364-1995. */
+      if (ivl_expr_type(src) == IVL_EX_NUMBER)
+	    return ivl_expr_parameter(src) ? src : 0;
+      if (ivl_expr_type(src) != IVL_EX_SIGNAL) return 0;
+      if (ivl_signal_data_type(ivl_expr_signal(src)) != IVL_VT_LOGIC &&
+          ivl_signal_data_type(ivl_expr_signal(src)) != IVL_VT_BOOL) return 0;
+      get_sig_msb_lsb(ivl_expr_signal(src), &msb, &lsb);
+      return (msb > 0 && lsb == 0) ? src : 0;
+}
+
+/*
+ * Emit the offset of a bit of a nested select in its source. The offset of each
+ * select must be in the range of its source, since the bits next to it belong
+ * to other members. Use an offset that is always before the start of the
+ * signal if this is not the case.
+ */
+static void emit_nested_select_offset(ivl_scope_t scope, ivl_expr_t expr,
+                                      unsigned bit, unsigned sig_wid)
+{
+      ivl_expr_t src = get_select_source(expr);
+      ivl_expr_t sel_expr = ivl_expr_oper2(expr);
+      unsigned src_wid = ivl_expr_width(src);
+      if (ivl_expr_type(sel_expr) == IVL_EX_NUMBER) {
+	    int rtype;
+	    int64_t value = get_int64_from_number(sel_expr, &rtype);
+	    if (! rtype) value += bit;
+	    if (rtype || value < 0 || value >= src_wid) {
+		  fprintf(vlog_out, "-%u", sig_wid);
+	    } else if (ivl_expr_type(src) == IVL_EX_SELECT) {
+		  emit_nested_select_offset(scope, src, value, sig_wid);
+	    } else {
+		  fprintf(vlog_out, "%"PRId64, value);
+	    }
+	    return;
+      }
+      if (ivl_expr_type(src) == IVL_EX_SELECT) {
+	    emit_nested_select_offset(scope, src, 0, sig_wid);
+	    fprintf(vlog_out, " + ");
+      }
+      fprintf(vlog_out, "(((");
+      emit_expr(scope, sel_expr, 0, 0, 0, 1);
+      fprintf(vlog_out, " + %u) >= 0) && ((", bit);
+      emit_expr(scope, sel_expr, 0, 0, 0, 1);
+      fprintf(vlog_out, " + %u) < %u) ? ", bit, src_wid);
+      emit_expr(scope, sel_expr, 0, 0, 0, 1);
+      fprintf(vlog_out, " + %u : -%u)", bit, sig_wid);
+}
+
+/*
+ * Emit a select from other selects as a concatenation of bit selects of the
+ * signal. A shift of the select would not have the correct width.
+ */
+static void emit_nested_select(ivl_scope_t scope, ivl_expr_t expr,
+                               ivl_expr_t sig_expr)
+{
+      unsigned idx;
+      fprintf(vlog_out, "{");
+      for (idx = ivl_expr_width(expr); idx > 0; idx -= 1) {
+	    emit_select_name(scope, sig_expr);
+	    fprintf(vlog_out, "[");
+	    emit_nested_select_offset(scope, expr, idx - 1,
+	                              ivl_expr_width(sig_expr));
+	    fprintf(vlog_out, idx > 1 ? "], " : "]}");
+      }
+}
+
+/*
+ * A constant that is not a parameter is a table of offsets that the compiler
+ * made. The word is undefined if the index is out of range.
+ */
+static void emit_table_select(ivl_scope_t scope, ivl_expr_t expr)
+{
+      ivl_expr_t table = ivl_expr_oper1(expr);
+      ivl_expr_t sel_expr = ivl_expr_oper2(expr);
+      unsigned idx, width = ivl_expr_width(expr);
+      fprintf(vlog_out, "(((");
+      emit_expr(scope, sel_expr, 0, 0, 0, 1);
+      fprintf(vlog_out, " >= 0) && (");
+      emit_expr(scope, sel_expr, 0, 0, 0, 1);
+      fprintf(vlog_out, " < %u)) ? ((", ivl_expr_width(table));
+      emit_expr(scope, table, 0, 0, 0, 0);
+      fprintf(vlog_out, " >> ");
+      emit_expr(scope, sel_expr, 0, 0, 0, 1);
+      fprintf(vlog_out, ") & %u'b", width);
+      for (idx = 0; idx < width; idx += 1) fprintf(vlog_out, "1");
+      fprintf(vlog_out, ") : %u'bx)", width);
+}
+
 static void emit_expr_select(ivl_scope_t scope, ivl_expr_t expr, unsigned wid)
 {
       ivl_expr_t sel_expr = ivl_expr_oper2(expr);
@@ -910,9 +1086,16 @@ static void emit_expr_select(ivl_scope_t scope, ivl_expr_t expr, unsigned wid)
       if (sel_expr) {
 	    unsigned width = ivl_expr_width(expr);
 	    ivl_expr_type_t type = ivl_expr_type(sig_expr);
+	    ivl_expr_t nested_src = get_nested_select_source(expr);
 	    assert(width > 0);
+	    if (nested_src) {
+		  check_member_index(expr);
+		  emit_nested_select(scope, expr, nested_src);
+	    } else if (type == IVL_EX_NUMBER && ! ivl_expr_parameter(sig_expr)) {
+		  check_member_index(sel_expr);
+		  emit_table_select(scope, expr);
 	      /* The compiler uses selects for some shifts. */
-	    if (type != IVL_EX_NUMBER && type != IVL_EX_SIGNAL) {
+	    } else if (type != IVL_EX_NUMBER && type != IVL_EX_SIGNAL) {
 		  fprintf(vlog_out, "(" );
 		  emit_select_name(scope, sig_expr);
 		  fprintf(vlog_out, " >> " );
@@ -955,7 +1138,20 @@ static void emit_expr_select(ivl_scope_t scope, ivl_expr_t expr, unsigned wid)
 // HERE: Should this sign extend if the expression is signed?
 	    unsigned width = ivl_expr_width(expr);
 	    unsigned sig_wid = ivl_expr_width(sig_expr);
+	    unsigned need_sign_bit;
+	    ivl_expr_t src_expr = sig_expr;
+	      /* An unsigned value that is padded and then cast to signed needs
+	       * a sign bit, since the padding is not emitted. */
+	    while (ivl_expr_type(src_expr) == IVL_EX_SELECT &&
+	           ! ivl_expr_oper2(src_expr) && ! ivl_expr_signed(src_expr)) {
+		  src_expr = ivl_expr_oper1(src_expr);
+	    }
+	    need_sign_bit = ivl_expr_signed(expr) && (width == sig_wid) &&
+	                    ! ivl_expr_signed(src_expr) &&
+	                    (width > ivl_expr_width(src_expr));
+	    if (need_sign_bit) fprintf(vlog_out, "{1'b0, ");
 	    emit_expr(scope, sig_expr, sig_wid, 0, 0, 0);
+	    if (need_sign_bit) fprintf(vlog_out, "}");
 	      /* Select part of a signal when needed. */
 	    if ((ivl_expr_type(sig_expr) == IVL_EX_SIGNAL) &&
 	        (width < sig_wid)) {
