@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_ustruct_auto_task.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "The target does not support automatic tasks and array ports",
+        "type"      : "NI"
+    }
+}
